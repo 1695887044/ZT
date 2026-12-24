@@ -30,13 +30,30 @@ test('full release includes one-click workstation setup and laptop certificate h
   const release = read('deploy/offline-release.ps1')
   assert.match(release, /一键部署远程升级\.cmd.*一键部署远程升级\.ps1/)
   assert.match(release, /generate-client-cert\.cmd.*generate-client-cert\.ps1/)
+  assert.match(release, /笔记本远程升级配置指南\.txt/)
   const verify = read('tests/verify-full-release.ps1')
   for (const file of [
     '一键部署远程升级.cmd',
     '一键部署远程升级.ps1',
     'update-center/generate-client-cert.cmd',
-    'update-center/generate-client-cert.ps1'
+    'update-center/generate-client-cert.ps1',
+    '笔记本远程升级配置指南.txt'
   ]) assert.ok(verify.includes(file), `full release verifier should require ${file}`)
+})
+
+test('laptop setup guide matches certificate, trust, network, and signed-upload workflow', () => {
+  const guide = read('deploy/笔记本远程升级配置指南.txt')
+  for (const text of [
+    'generate-client-cert.cmd',
+    'ClientSha256',
+    '固定私网 IPv4 地址',
+    '一键部署远程升级.cmd',
+    'Server certificate SHA-256',
+    'Cert:\\CurrentUser\\Root',
+    'https://工程电脑私网IP:30122/',
+    '.rgvupdate',
+    '1.0.3 ZIP 不含'
+  ]) assert.ok(guide.includes(text), `laptop guide should explain ${text}`)
 })
 
 test('one-click setup enables private-LAN Web and limits Web/TCP firewall to the local subnet', () => {

@@ -53,7 +53,7 @@ try {
   if ($package.Entries.Count -ne $signed.Count+2 -or !$signed['RgvCollector.exe'] -or !$signed['wwwroot/index.html'] -or !($signed.Keys -like 'wwwroot/assets/UpgradeView-*.js')) { throw 'Invalid package contents' }
   Write-Output "PASS RSA-PSS manifest $version and $($signed.Count) signed program assets, no center or customer files in patch"
 } finally { $package.Dispose(); $pub.Dispose() }
-$required=@('RgvUpdater.exe','release.rgv','start.bat','offline-service.ps1','offline-readme.txt','一键部署远程升级.cmd','一键部署远程升级.ps1','config/service.json','config/plc.json','update-center/RgvUpdateService.exe','update-center/update-center.ps1','update-center/generate-client-cert.cmd','update-center/generate-client-cert.ps1','update-center/远程升级中心.md')
+$required=@('RgvUpdater.exe','release.rgv','start.bat','offline-service.ps1','offline-readme.txt','笔记本远程升级配置指南.txt','一键部署远程升级.cmd','一键部署远程升级.ps1','config/service.json','config/plc.json','update-center/RgvUpdateService.exe','update-center/update-center.ps1','update-center/generate-client-cert.cmd','update-center/generate-client-cert.ps1','update-center/远程升级中心.md')
 $expectedNames=@($signed.Keys)+$required
 $zip=[IO.Compression.ZipFile]::OpenRead("$dir.zip")
 try {

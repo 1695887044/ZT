@@ -71,7 +71,7 @@ try {
   & "$artifacts\bin\RgvPack\release\RgvPack.exe" @arguments
   Confirm-ReleaseStep 'Issue package'
   # Only clean program files become a development baseline. No runtime directories from a developer or a customer.
-  Copy-Item -LiteralPath "$PSScriptRoot\start.bat","$PSScriptRoot\offline-service.ps1","$PSScriptRoot\offline-readme.txt" -Destination $stage
+  Copy-Item -LiteralPath "$PSScriptRoot\start.bat","$PSScriptRoot\offline-service.ps1","$PSScriptRoot\offline-readme.txt","$PSScriptRoot\笔记本远程升级配置指南.txt" -Destination $stage
   if ($Kind -eq 'full') { Copy-Item -LiteralPath "$PSScriptRoot\一键部署远程升级.cmd","$PSScriptRoot\一键部署远程升级.ps1" -Destination $stage }
   New-Item -ItemType Directory -Path "$stage\config" | Out-Null
   $settings='{"serviceName":"RgvCollector","web":{"listenAddress":"127.0.0.1","port":30120,"allowLan":true},"tcp":{"listenAddress":"0.0.0.0","port":30121}}'
