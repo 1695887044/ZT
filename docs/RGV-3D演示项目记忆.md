@@ -1,5 +1,13 @@
 
 # RGV 双车 3D 演示项目记忆
+## 2026-12-25 设备属性热更新与源码同步
+
+- 设备属性模型、项目同步接口、属性管理器和专项测试已作为同一组提交并推送到 `origin/main`：`2f3fc8c`。范围为单车、项目同型号和可复用模板；未改动发布版本号，正式项目、主程序和现场证书未因提交改变。
+- 当轮验证：.NET 后端与打包工具 Release 构建成功，前端生产构建通过，属性模型 8/8、CODESYS 导出及属性 16/16、Edge 属性检查 12/12。浏览器验证覆盖继承、单台隔离、项目历史和冲突、模板导入导出、窄屏和运行绑定。
+- 已签发[网页热更新包](../.build-tmp/property-check-20261225/RgvCollector-1.0.13-web.rgvupdate)，SHA-256 `759448E13E5FCA0FEF2EBB2251A2E08423842E174CAB5A99C73BA43648D41E91`。临时离线副本实际应用后，入口与脚本哈希和构建一致；回退后恢复原网页，未修改正式发布目录。
+- 本机尚未上线：升级中心登记的客户端 SHA-256 `F4F0E74FDDC688DA83BEFEDF97B11D150F84676CE76A8C5CEAA803D1AC06A985` 与实际当前用户证书 `AA25CF8D111C0B5979C89AF8FFA211546B85148D` 不一致。Node TLS 探测收到 `ECONNRESET`；未更换现场证书或改动中心白名单，也未向正式中心提交任务。正式服务核对仍为 1.0.12、PID 39524、TCP 30121 监听；项目接口内容与升级前快照一致。
+- 下一步：确认本机管理员证书。使用安装有匹配证书的电脑访问升级中心，或由现场管理员决定是否按流程重签并授权当前证书。随后上传上述签名网页包，先核对目标版本、核心 1.0.12 和仅网页更新，再确认；验收核对进程保持、TCP 正常和属性管理器可用。
+
 
 ## 2026-12-25 设备基础属性与项目、实例、模板三种扩展方式
 
@@ -7,6 +15,13 @@
 - [定义与校验](../web/src/twin/propertyModels.js)在方案 motion.properties v1 保存型号和实例字段。运行绑定、手动值、信息牌与 WebVisu 扩展字段共用标识。[项目同步](../web/src/twin/projectProperties.js)在保存时检查其他方案及点位冲突，[后端](../src/RgvCollector/Api/TwinProjects.cs)按项目和方案版本在同一事务中追加版本，只复制型号定义，保留各方案独立点位和实例。
 - 验证依据包括[属性用例](../web/tests/property-models.test.mjs)、[隔离浏览器专项](../web/tests/properties-browser.mjs)和原项目、运动专项。工程导出无规则差异，工程检查 29 项、前端 561 项通过，.NET 编译与前端生产构建通过。Edge 回环属性检查 12 项，覆盖跨方案历史、冲突回滚、导入下载、窄屏、撤销及重做。项目专项 23 项和运动专项 17 项通过。未部署或连接现场。
 - 未决与下一步为核对现场单位、范围、信号含义及非标动作。模块只提供数据字段，新增机构需单独建模。模板暂以文件复用。项目属性依赖配套前后端，历史方案保存时需核对同步提示。未在真实 PLC 或 CODESYS SP22 上验收。
+
+### 2026-12-25 补充：车不动 / 点不出的根因与修复
+
+- **「小车不动」不是渲染 bug**：测试用 `PLC_PRG` 在切轨点写了 `IF aS in [7470,7480] OR [15180,15190] THEN (* hold *) ELSE aS+=21`，没有离开条件，车到切轨点永久停住。删除 hold 分支后 11 车持续绕圈（实测 RGV-01 1113→2310→3444）。导出器与运行时无此问题。
+- **「点车辆/工位没弹信息板」根因**：`runtimeEntry.js` 把 `SignLayer` 挂到 `signRoot`（`pointer-events:none` 的包装 div），而 `SignLayer.onMounted` 用 `stage = layer.value.parentElement`（= signRoot）做 pointer 捕获监听；canvas 与 signRoot 是兄弟节点，canvas 上的 pointer 事件不会到达 signRoot。修复：`SignLayer` 新增可选 `stage` prop，`runtimeEntry` 传 `stage: host`（与 canvas 同级的父容器），`SignLayer.onMounted` 改 `stage=props.stage || layer.value.parentElement`。本地 headless 验证：点前 2 块常驻牌 → 网格点击后 16 块（弹出 14 块车/工位牌）→ 把 `Date.now` 前移 31 秒后回到 2 块（timed 30s 到期自动消失）。注意：绝不能 `app.mount(host)`（Vue 挂载会清空 host，把 canvas 删掉——v6 曾出现画面只剩信息板、轨道车消失）。
+- **通用性补强**：`createSceneVehicle` 增加 `rgv-suspended`（`createSuspendedRgv`）与 `rgv-side-mounted`（`createSideMountedRgv`）；`createWebVisuExport` 改为容错导出——信息板引用已删除的模板/对象时跳过并记入 warnings、运动绑定解析失败/未知字段跳过、未知 driver 类型默认 STRING、已移除的 custom_ 扩展字段不再抛错而是静态化。实测：单头车方案（31 变量）与多车方案（4 车 42 变量，同线 3 车）导出模型在浏览器实例化全部车辆可见、无报错。
+- **当前 8080 演示状态**：`1.0.0.8` 控件版、`Visu_Gear3D` 页面、`GVL_Twin` 87 变量，11 车绕圈运行中；截图间隔 2.5s 车位置变化、切轨进度 0.997→0.762。
 
 ## 2026-12-25 齿轮线 11 车导出与 Win x64 WebVisu 验收
 
@@ -16,6 +31,16 @@
 - **导出控件格式关键点（踩坑记录，已固化进导出器）**：① 标准 XML 节点 ID 1–5 保留给 `m_StaticPosition/m_StaticCenter/m_pAbsoluteAnimation/m_pStateVariables/InputConfiguration(PropertyType=0)`，自定义属性用 0 和 6..N+5；② `ViewerRuntime.js` 必须带 `window.process = window.process || {env:{}}` 兜底并在 Vite define 替换 `process.env`（否则 CODESYS 沙箱报 `ReferenceError: process is not defined`，整个运行时挂掉）；③ 安装 `InstallHtml5Control('System', xml)` 对同 Company+Name 已存在版本**不覆盖**，每次导出需用新版本号（`nextControlVersion()` 按日期生成或调用方传 `version`），或先 `UninstallHtml5Control('System', company, name, version)`；④ `visu.build` 的 complex 属性绑定可走 `pairs`，无窗 MCP 下插入 HTML5 控件需反射构造 `VisualElemEditorContext`；⑤ WebVisu HTML5 控件从 PLC 拉 `Application.nativeelements.json`（含 `wrapper` 类名和 `js` 列表），经 `viewerruntimeN.js`/`elementwrapperN.js` 通过 blob URL 注入 iframe。
 - **性能优化（WebVisu 内）**：`values` 改为普通 Map 去掉 Vue 响应式开销；`setValue` 对相同值直接 return（PLC 每周期推全量变量）；`SignLayer.update` 节流至 ~10fps；`renderer.setPixelRatio(1)` 且关闭阴影贴图。实测 11 车场景 `setValue` 平均 0.07ms/最大 0.5ms。此前的「卡顿」主要来自 11 车 + 齿条几何在无独立显卡的浏览器里光栅化；「穿模」来自测试用 1600mm/s 高速在 50ms 扫描下整数跳步跨切轨，改用 420mm/s 后消失。
 - 测试：`web/tests/codesys-export.test.mjs` 6/6 通过（双线 5 项 + 齿轮线 11 车导出项）。齿轮线导出 ZIP（`RGV_GearLine11_WebVisu.zip`）含 `1.0.0.5` 控件、变量表、ST 声明、场景快照。当前 CODESYS 工程 `RGV_WebVisu_ExportTest/win_route/RGV_WebVisu_Demo.project` 的 8080 页面即为该 11 车演示（`Visu_Gear3D`）。
+
+## 2026-12-25 通用导出：新增车型 / 线体 / 背负机构都能导出
+
+- 目标：用户导入/新增任何小车、线体（轨道模块）、背负机构（负载）后，点地图编辑的「导出 PLC Web 前端」按钮，生成的 WebVisu 包必须能直接用。本轮按「导出模型 → 浏览器运行时实例化」逐类验证。
+- **标准地图样例回归（6 个导出模型，全部通过）**：two-lines（2 车 32 变量）、单线/双线对比示例（2 个设计，21/19 模块，曲线+旋转切轨+平移切轨）、DEMO-03（3 车，含 lift 提升切轨 H1 + rot90 旋转切轨 R1）、双面标识、双线四车（4 车 47 变量）。浏览器 harness（`E:/AI/Codesys/RGV_WebVisu_ExportTest/harness/`，端口 5393）实例化结果均为 `visible == vehicles, errs == 0, svErrs == 0`。覆盖模块：straight / curve-left/right / rotation-left/right / translation / lift / rot90_single / end-transfer；dual-transfer 单独替换会令线路 route 为 null（平台几何校验拒绝，非导出缺陷）。
+- **背负机构（设备设计器导入的 STEP/JSON 模型，`document.equipment.items[kind=load]`）**：`exportModel` 之前完全忽略 `equipment`。现在导出 `scene.payloads.defs`（含 `doc` = 设备设计器模型：parts base64 顶点/索引、joints、installation），把 joints 转成挂载目标的语义变量（如 `mount:["RGV-01","rgv-dual","deck","top","load-0010ab008001"]/axis1`、`/axis2`，LREAL）；运行时 `runtimeEntry` 用平台同一份 `equipment/runtime.mjs` 的 `makePayload(doc).create({THREE, mm: MM, plate: face})` 渲染，`setValue` 调 `onField` → `onData({source:'plc', ready:true, data})` 驱动关节。实测 `lift.json`（id `load-0010ab008001`，34 parts，2 joints）在浏览器 harness：`payload=load-0010ab008001`、`joints={"axis1":30,"axis2":30}`、errs=0。
+- **随平台交付的负载插件（`deploy/payloads/*.payload.js`：xyz-stage 三轴取放台、side-lift 侧挂升降双夹爪）**：运行时静态打包两个插件模块，经 `pluginHost.js` 的 `describePlugin`/`createPluginInstance` 创建，`setField` 驱动 `onData`。`exportModel` 用 `BUNDLED_PLUGIN_FIELDS` 导出插件字段（xyz-stage: axisX/axisY/axisZ/grip；side-lift: height/grip/leftReach/rightReach）。实测 xyz-stage 挂在 RGV-01 顶板：`payload=xyz-stage`、errs=0，导出变量 36 个。side-lift 需要 `rgv-side-mounted`（部件库 `lineMode:'review'`，平台暂不允许作为线路车辆，属平台约束）。
+- **容错**：`createWebVisuExport` 对失效信息板模板/对象（跳过并记 warnings）、运动绑定解析失败/未知字段（跳过）、未知 driver（默认 STRING）、已移除的 custom_ 扩展字段（静态化）不再抛错；`sceneVisuals.createSceneVehicle` 新增 `rgv-suspended`、`rgv-side-mounted` 两种模型工厂。
+- 测试：`web/tests/codesys-export.test.mjs` 8/8 通过（新增背负机构与 xyz-stage 插件两项）。运行时代码包 `web/public/assets/ViewerRuntime.js`（约 1.0MB，74 模块）由 `web/scripts/build-codesys-runtime.mjs` 生成。
+- 尚未覆盖：用户自写、平台未登记的第三方插件（不在 `deploy/payloads` 且未在 `BUNDLED_PLUGIN_FIELDS` 的 id）目前只挂载目标不渲染模型，需要把插件模块加入打包或改为运行时注入；齿轮线单模线的导出入口仍是专门函数 `createGearLineExport`，尚未接入地图编辑器的通用导出按钮。
 
 ## 2026-12-25 采集设备档案与工程小车只读来源
 
