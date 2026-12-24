@@ -74,7 +74,7 @@ try {
   Copy-Item -LiteralPath "$PSScriptRoot\start.bat","$PSScriptRoot\offline-service.ps1","$PSScriptRoot\offline-readme.txt" -Destination $stage
   if ($Kind -eq 'full') { Copy-Item -LiteralPath "$PSScriptRoot\一键部署远程升级.cmd","$PSScriptRoot\一键部署远程升级.ps1" -Destination $stage }
   New-Item -ItemType Directory -Path "$stage\config" | Out-Null
-  $settings='{"serviceName":"RgvCollector","web":{"listenAddress":"127.0.0.1","port":30120,"allowLan":false},"tcp":{"listenAddress":"0.0.0.0","port":30121}}'
+  $settings='{"serviceName":"RgvCollector","web":{"listenAddress":"127.0.0.1","port":30120,"allowLan":true},"tcp":{"listenAddress":"0.0.0.0","port":30121}}'
   [IO.File]::WriteAllText("$stage\config\service.json",$settings)
   [IO.File]::WriteAllText("$stage\config\plc.json",'{"enabled":false,"sources":[]}')
   Copy-Item -LiteralPath "$build\$name.rgvupdate" -Destination $patch

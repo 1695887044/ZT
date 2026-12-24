@@ -72,8 +72,8 @@ foreach ($file in @('RgvCollector.exe','update-center/RgvUpdateService.exe')) {
 if ((Get-FileHash -LiteralPath "$dir/RgvUpdater.exe").Hash -ne (Get-FileHash -LiteralPath "$dir-updater.exe").Hash) { throw 'Installer mismatch' }
 $cfg=Get-Content -Raw -LiteralPath "$dir/config/service.json" | ConvertFrom-Json
 $plc=Get-Content -Raw -LiteralPath "$dir/config/plc.json" | ConvertFrom-Json
-if ($cfg.web.allowLan -or $cfg.web.listenAddress -ne '127.0.0.1' -or $cfg.tcp.listenAddress -ne '0.0.0.0' -or $plc.enabled -ne $false -or $plc.sources.Count) { throw 'Review default connections' }
-Write-Output 'PASS both EXE versions, updater copy, local-only Web, all-interface TCP and disabled PLC'
+if (!$cfg.web.allowLan -or $cfg.web.listenAddress -ne '127.0.0.1' -or $cfg.tcp.listenAddress -ne '0.0.0.0' -or $plc.enabled -ne $false -or $plc.sources.Count) { throw 'Review default connections' }
+Write-Output 'PASS both EXE versions, updater copy, private-LAN Web, all-interface TCP and disabled PLC'
 if ($Baseline) {
   $prior=(Resolve-Path -LiteralPath $Baseline).Path
   & "$dir-updater.exe" preview $prior "$dir.rgvupdate"

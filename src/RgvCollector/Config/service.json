@@ -9,7 +9,7 @@
   "web": {
     "listenAddress": "127.0.0.1",
     "port": 30010,
-    "allowLan": false
+    "allowLan": true
   },
   "storage": {
     "rootDir": "data",

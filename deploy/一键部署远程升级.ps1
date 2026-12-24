@@ -103,7 +103,7 @@ try {
   if (!$serverAddresses.Count) { throw '工程电脑没有可用的私有 IPv4 地址。请先连接现场局域网，再运行向导。' }
   Write-Host ''
   Write-Host 'RGV 远程升级首次部署' -ForegroundColor Cyan
-  Write-Host 'Web 管理页保持仅本机访问，小车 TCP 监听 0.0.0.0。升级中心绑定工程电脑选定的私网 IP。'
+  Write-Host 'Web 管理页监听本机和所有私有 IPv4 网卡，无登录认证。小车 TCP 监听 0.0.0.0。升级中心绑定工程电脑选定的私网 IP。'
   Write-Host ''
   Write-Host '工程电脑可选私网 IP：'
   for ($i = 0; $i -lt $serverAddresses.Count; $i++) { Write-Host "  $($i + 1). $($serverAddresses[$i])" }
@@ -123,7 +123,9 @@ try {
   $webPort = [int]$cfg.web.port
   if ($tcpPort -lt 1 -or $tcpPort -gt 65535 -or $webPort -lt 1 -or $webPort -gt 65535) { throw 'Web 或 TCP 端口配置无效。' }
   $tcpRuleName = $serviceName + '.CollectorTCP'
+  $webRuleName = $serviceName + '.Web'
   $null = Test-CollectorFirewallRule -Name $tcpRuleName -Program $collectorExe -Port $tcpPort
+  $null = Test-CollectorFirewallRule -Name $webRuleName -Program $collectorExe -Port $webPort
   if (@(Get-NetTCPConnection -LocalPort 30122 -State Listen -ErrorAction SilentlyContinue).Count) {
     throw 'HTTPS 端口 30122 已被占用。请先确认占用程序并安排其他端口后再安装。'
   }
@@ -142,7 +144,8 @@ try {
   Write-Host ''
   Write-Host "工程电脑：$serverAddress"
   Write-Host "笔记本：$clientAddress · $administrator"
-  Write-Host "Web 管理页：http://127.0.0.1:$webPort/（只允许工程电脑本机访问）"
+  Write-Host "Web 管理页：http://127.0.0.1:$webPort/（局域网私有网卡也可访问；Private/Domain 网络仅本地子网入站）"
+  Write-Host '安全提示：Web 管理页当前没有登录认证，同一可信局域网的设备可查看和修改配置。'
   Write-Host "小车 TCP：0.0.0.0:$tcpPort（Private/Domain 网络，仅本地子网入站）"
   Write-Host "远程升级：https://${serverAddress}:30122/（仅允许上述笔记本 IP 和证书）"
   Write-Host '安装可能短暂中断采集并断开小车连接；公共网络不添加入站规则。'
@@ -150,10 +153,10 @@ try {
 
   $configBackup = $configPath + '.before-remote-setup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bak'
   Copy-Item -LiteralPath $configPath -Destination $configBackup
-  $changed = $cfg.tcp.listenAddress -ne '0.0.0.0' -or $cfg.web.listenAddress -ne '127.0.0.1' -or $cfg.web.allowLan
+  $changed = $cfg.tcp.listenAddress -ne '0.0.0.0' -or $cfg.web.listenAddress -ne '127.0.0.1' -or !$cfg.web.allowLan
   $cfg.tcp.listenAddress = '0.0.0.0'
   $cfg.web.listenAddress = '127.0.0.1'
-  $cfg.web.allowLan = $false
+  $cfg.web.allowLan = $true
   $tempConfig = $configPath + '.remote-setup.tmp'
   [IO.File]::WriteAllText($tempConfig, ($cfg | ConvertTo-Json -Depth 50), [Text.UTF8Encoding]::new($false))
   Move-Item -LiteralPath $tempConfig -Destination $configPath -Force
@@ -169,6 +172,7 @@ try {
   }
 
   Ensure-CollectorFirewallRule -Name $tcpRuleName -Program $collectorExe -Port $tcpPort
+  Ensure-CollectorFirewallRule -Name $webRuleName -Program $collectorExe -Port $webPort
   if ($savedCenter) {
     & $centerInstaller -Action Install -OpenFirewall
   } else {
