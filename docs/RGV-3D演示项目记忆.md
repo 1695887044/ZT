@@ -1,6 +1,15 @@
 
 # RGV 双车 3D 演示项目记忆
 
+## 2026-12-25 齿轮线 11 车导出与 Win x64 WebVisu 验收
+
+- 用户要求把「齿轮线 3D 演示区」的 **11 辆齿轮车 · 双直轨往返** 方案（`SingleModeLineView.vue` 的内置单模线）作为 PLC WebVisu 导出验收对象：两段 7240mm 长轨 + 两端端头切轨（470mm/250mm 行程）构成 15420mm 闭环，10 个工位 W01–W10，11 辆 `rgv-pin-rack`。包括切轨横移、RFID 卡号（UDINT 32 位）、工位加工状态；每辆车/每个工位的板点击弹出、30 秒自动消失（timed 30s），只有两个切轨状态牌为常驻（always）。
+- 新增 `createGearLineExport({name, version})`（`web/src/codesys/exportModel.js`）：87 个语义变量（11×routePositionMm/currentRfid/state/progress/cargo、4 段切轨 animationProgress/position/state、10 工位 state/value），23 块板（21 timed 30s + 2 always），47 条板引用。运行入口 `runtimeEntry.js` 对 `model.scene.gearLine` 使用 `createGearLineTrack` 搭建轨道、`buildRouteFromMap` 建闭环 route，车辆固定车头朝向 π/2、按 `routePositionMm` + 切轨 `animationProgress` 插值（jump 在 s=7475/15185）。`currentRfid` 的原始 UDINT 数值存 `rawRfid`，`values` 里存 8 位大写十六进制供信息板显示；`tagMap` 匹配按 32 位数值（兼容标记 ID 为 0001/2C00010D 等不同写法）。
+- **Win x64 实测通过**：CODESYS SP22 Patch 6 工程（自制 `GVL_Twin` + 仿真 `PLC_PRG` 驱动 11 车/2 切轨/10 工位）经 `export.win_online` 登录本机 Control Win x64（Gateway-1 localhost:1217 / 0301.3000.D7BF），下载并 start 运行；浏览器打开 http://127.0.0.1:8080/webvisu.htm 截图确认 11 辆齿轮车在双直轨+端头切轨上随 PLC 变量移动、10 个工位标签、2 个切轨常驻状态牌实时显示「载车横移中」和进度值，间隔 2.5s 画面有变化，控制台无报错。
+- **导出控件格式关键点（踩坑记录，已固化进导出器）**：① 标准 XML 节点 ID 1–5 保留给 `m_StaticPosition/m_StaticCenter/m_pAbsoluteAnimation/m_pStateVariables/InputConfiguration(PropertyType=0)`，自定义属性用 0 和 6..N+5；② `ViewerRuntime.js` 必须带 `window.process = window.process || {env:{}}` 兜底并在 Vite define 替换 `process.env`（否则 CODESYS 沙箱报 `ReferenceError: process is not defined`，整个运行时挂掉）；③ 安装 `InstallHtml5Control('System', xml)` 对同 Company+Name 已存在版本**不覆盖**，每次导出需用新版本号（`nextControlVersion()` 按日期生成或调用方传 `version`），或先 `UninstallHtml5Control('System', company, name, version)`；④ `visu.build` 的 complex 属性绑定可走 `pairs`，无窗 MCP 下插入 HTML5 控件需反射构造 `VisualElemEditorContext`；⑤ WebVisu HTML5 控件从 PLC 拉 `Application.nativeelements.json`（含 `wrapper` 类名和 `js` 列表），经 `viewerruntimeN.js`/`elementwrapperN.js` 通过 blob URL 注入 iframe。
+- **性能优化（WebVisu 内）**：`values` 改为普通 Map 去掉 Vue 响应式开销；`setValue` 对相同值直接 return（PLC 每周期推全量变量）；`SignLayer.update` 节流至 ~10fps；`renderer.setPixelRatio(1)` 且关闭阴影贴图。实测 11 车场景 `setValue` 平均 0.07ms/最大 0.5ms。此前的「卡顿」主要来自 11 车 + 齿条几何在无独立显卡的浏览器里光栅化；「穿模」来自测试用 1600mm/s 高速在 50ms 扫描下整数跳步跨切轨，改用 420mm/s 后消失。
+- 测试：`web/tests/codesys-export.test.mjs` 6/6 通过（双线 5 项 + 齿轮线 11 车导出项）。齿轮线导出 ZIP（`RGV_GearLine11_WebVisu.zip`）含 `1.0.0.5` 控件、变量表、ST 声明、场景快照。当前 CODESYS 工程 `RGV_WebVisu_ExportTest/win_route/RGV_WebVisu_Demo.project` 的 8080 页面即为该 11 车演示（`Visu_Gear3D`）。
+
 ## 2026-12-25 采集设备档案与工程小车只读来源
 
 - 用户要求自动上报的小车可分别认领车型，采集与工程分开，工程按需读取映射字段。详见[操作、接口和验收说明](现场设备与工程车辆映射.md)。[设备档案](../web/src/collector/DeviceProfiles.vue)按项目保存，监控、单件预览、历史和原有设备绑定保留。硬件 UUID、设备序列号、MAC 和协议车号交叉核对，报文计数器不参与认车。仅 IP 的会话使用临时档案，新增网卡与既有归属冲突时需复核。

@@ -16,9 +16,31 @@ export async function checkDeviceProfiles({ send, show, evaluate, click, shot, c
   await click('[data-save-profile]')
   await show('!document.querySelector(".profiles[open]") && document.querySelector(".device-strip-list").innerText.includes("一号搬运车")')
   check('监控卡片显示已确认车型和待认领数量', await evaluate('document.querySelector(".device-strip-list").innerText.includes("双头 RGV") && document.querySelector("[data-open-profiles]").innerText.includes("待认领 2")'))
+  // 模拟打开弹窗时档案响应慢于用户点选，初始默认值不得覆盖已选设备。
+  await evaluate(`(() => {
+    const original = window.fetch
+    const gate = new Promise(resolve => { window.releaseProfiles = resolve })
+    window.fetch = async (...args) => {
+      if (!String(args[0]).startsWith('/api/device-profiles?')) return original(...args)
+      window.fetch = original
+      const response = await original(...args)
+      await gate
+      const read = response.json.bind(response)
+      response.json = async () => {
+        const rows = await read()
+        requestAnimationFrame(() => { window.profilesRefreshed = true })
+        return rows
+      }
+      return response
+    }
+  })()`)
   await click('[data-open-profiles]')
   await click('[data-profile="2"]')
+  await show('document.querySelector(".profiles section b")?.innerText === "2"')
   await fill('[data-profile-name]', '二号搬运车')
+  await evaluate('window.releaseProfiles(); delete window.releaseProfiles')
+  await show('window.profilesRefreshed')
+  check('延迟返回的档案列表保留当前设备和草稿', await evaluate('document.querySelector(".profiles section b")?.innerText === "2" && document.querySelector("[data-profile-name]").value === "二号搬运车"'))
   await fill('[data-profile-model]', 'rgv-single-head')
   await fill('[data-profile-macs]', '020000000001')
   await click('[data-save-profile]')
@@ -27,8 +49,9 @@ export async function checkDeviceProfiles({ send, show, evaluate, click, shot, c
   await shot('profile-conflict')
   await fill('[data-profile-macs]', '02-00-00-00-00-02')
   await click('[data-save-profile]')
+  await show('!document.querySelector(".profiles[open]") && document.querySelector(".device-strip-list").innerText.includes("二号搬运车")')
   await send('Page.reload')
-  await show('document.querySelector(".device-strip-list")?.innerText.includes("二号搬运车")')
+  await show('!window.profilesRefreshed && document.querySelector(".device-strip-list")?.innerText.includes("二号搬运车")')
   check('刷新后两车型独立保留', await evaluate('document.querySelector(".device-strip-list").innerText.includes("一号搬运车") && document.querySelector(".device-strip-list").innerText.includes("窄型单车头")'))
   await viewport(390)
   await click('[data-open-profiles]')

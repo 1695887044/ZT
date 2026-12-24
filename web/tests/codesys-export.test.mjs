@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeDocument } from '../src/twin/designDocument.js'
-import { createWebVisuExport } from '../src/codesys/exportModel.js'
+import { buildRouteFromMap } from '../src/components/track-models/trackRegistry.js'
+import { createWebVisuExport, createGearLineExport } from '../src/codesys/exportModel.js'
 import { controlXml, elementWrapper, makeWebVisuZip, packageEntries, variableCsv, zipEntries } from '../src/codesys/package.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -111,4 +112,25 @@ test('install helper uses official repository API and ST declarations are valid'
   const st = entries.find(n => n.name.endsWith('/PLC变量声明.st')).data
   assert.ok(st.includes('VAR_GLOBAL'))
   assert.equal(model.variables.length, (st.match(/ : /g) || []).length)
+})
+
+
+test('gear-line export exposes 11 single-head cars, UDINT RFID, 10 stations and 30s timed boards', () => {
+  const model = createGearLineExport({ name: '齿轮线 11 车', version: '1.0.0.5' })
+  assert.equal(model.controlVersion, '1.0.0.5')
+  assert.equal(model.scene.gearLine.routeLengthMm, 15420)
+  assert.equal(buildRouteFromMap(model.scene.map.modules)?.length, model.scene.gearLine.routeLengthMm)
+  assert.equal(model.scene.vehicles.length, 11)
+  assert.ok(model.scene.vehicles.every(v => v.partId === 'rgv-pin-rack'))
+  assert.equal(model.scene.gearLine.stations.length, 10)
+  assert.equal(model.scene.boards.filter(b => b.mode === 'timed' && b.seconds === 30).length, 21)
+  assert.deepEqual(model.scene.boards.filter(b => b.mode === 'always').map(b => b.id).sort(), ['transfer-m3', 'transfer-m4'])
+  assert.equal(model.variables.filter(v => v.iecType === 'UDINT').length, 11)
+  assert.ok(model.variables.some(v => v.id === 'vehicle:RGV-11/routePositionMm' && v.iecType === 'LREAL'))
+  assert.ok(model.variables.some(v => v.id === 'work:0/state'))
+  assert.ok(model.variables.some(v => v.id === 'module:m3/animationProgress'))
+  assert.equal(new Set(model.variables.map(v => v.variableName)).size, model.variables.length)
+  for (const ref of model.scene.boardReferences) assert.ok(model.variables.some(v => v.id === ref.variableId), ref.variableId)
+  const xml = controlXml(model)
+  assert.match(xml, /<Version>1\.0\.0\.5<\/Version>/)
 })

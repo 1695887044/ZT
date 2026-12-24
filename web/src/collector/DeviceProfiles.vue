@@ -57,7 +57,10 @@ async function open() {
   dialog.value.showModal()
   await refresh()
   if (!dialog.value?.open) return
-  select(list.value.find(p => p.runtimeKey === props.selected) || list.value.find(p => p.reviewStatus === 'pending') || list.value[0])
+  // 等待刷新时，用户可能已从缓存列表选车并开始编辑。
+  if (!draft.value) {
+    select(list.value.find(p => p.runtimeKey === props.selected) || list.value.find(p => p.reviewStatus === 'pending') || list.value[0])
+  }
   timer = setInterval(refresh, 3000)
 }
 const items = s => s.split(/[,，;；\n]/).map(v => v.trim()).filter(Boolean)

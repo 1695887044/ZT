@@ -260,7 +260,7 @@ import { createSingleModeLineMap } from '../components/track-models/trackRegistr
 export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往返', version } = {}) {
   const layout = SINGLE_MODE_LINE_LAYOUT
   const vehicles = Array.from({ length: layout.vehicleCount }, (_, i) => 'RGV-' + String(i + 1).padStart(2, '0'))
-  const modules = createSingleModeLineMap().map(m => ({ ...m, lineId: 'L01', plateId: 'pin-rack', gearLine: true }))
+  const modules = createSingleModeLineMap().map(m => ({ ...m, lineId: 'L01', gearLine: true }))
   const stations = SINGLE_MODE_LINE_STATIONS.map(s => ({ key: 'work:' + s.index, id: s.id, index: s.index, name: s.label, x: s.x, z: s.z }))
   const slots = new Map(), uses = new Map()
   function add(id, label, iecType, unit, description, use, required = false, defaultValue) {
