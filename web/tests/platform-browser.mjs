@@ -114,7 +114,8 @@ try {
   const sidebarOnly = process.argv.includes('--sidebar')
   const motionOnly = process.argv.includes('--motion')
   const caseOnly = process.argv.includes('--case')
-  if (!projectsOnly && !sidebarOnly && !motionOnly && !caseOnly) {
+  const uiContextOnly = process.argv.includes('--ui-context')
+  if (!projectsOnly && !sidebarOnly && !motionOnly && !caseOnly && !uiContextOnly) {
     stopDeviceFeeds = await startTestDeviceFeeds(host, tcp)
     await until(async () => (await api('status')).onlineCount === 3, '3 loopback test devices')
   }
@@ -145,18 +146,21 @@ try {
   } else if (projectsOnly) {
     const { checkProjects } = await import('./twin-projects-checks.mjs')
     await checkProjects({ send, show, evaluate, click, shot, check, origin, home, viewport, noOverflow, until })
+  } else if (uiContextOnly) {
+    const { checkUiContext } = await import('./ui-context-browser.mjs')
+    await checkUiContext({ send, show, evaluate, click, shot, check, origin, home, viewport, noOverflow, until })
   } else {
   await send('Page.navigate', { url: origin + '/#/parts' })
   await show('window.__partsLibraryApp?.info()?.frames > 0')
   await clients(0)
-  check('独立打开部件库，工程导航按需加载且不显示虚拟小车，无设备数据订阅', !appCalls().length && !requests.some(p => /MonitorView|HistoryView|DemoView/.test(p)) && await evaluate('(()=>{const links=[...document.querySelectorAll("#nav-twin .nav-btn")];return links.length>=5&&!!document.querySelector("[data-page=designs]")&&!document.querySelector(".sys-card")&&!links.some(el=>el.textContent.includes("虚拟小车"))})()'))
+  check('独立打开部件库，工程导航按需加载且不显示虚拟小车，无设备数据订阅', !appCalls().length && !requests.some(p => /MonitorView|HistoryView|DemoView/.test(p)) && await evaluate('(()=>{const links=[...document.querySelectorAll("#nav-twin .nav-btn")];return links.length>=5&&!!document.querySelector("[data-page=projects]")&&!document.querySelector(".sys-card")&&!links.some(el=>el.textContent.includes("虚拟小车"))})()'))
   await shot('parts')
   await click('[data-page=monitor]')
   await show('document.querySelectorAll(".device-pill:not(.offline)").length === 3 && !!document.querySelector(".lf-row")')
   await clients(1)
   await click('.device-pill:nth-child(2)')
   await show('!!document.querySelector(".device-pill:nth-child(2).active") && document.querySelector(".lf-hex")?.innerText.length > 0')
-  check('采集区六个入口、单车和历史开关', await evaluate('document.querySelectorAll("#nav-collector .nav-btn").length === 6 && !!document.querySelector(".agv-canvas canvas") && document.querySelector(".history-policy")?.innerText.includes("已开启")'))
+  check('采集区六个入口（含独立现场操作读写卡）、单车和历史开关', await evaluate('document.querySelectorAll("#nav-collector .nav-btn").length === 6 && document.querySelectorAll("#nav-collector-field .nav-btn").length === 1 && document.querySelector("#nav-collector-field .nav-btn")?.dataset.page === "rfid" && !!document.querySelector(".agv-canvas canvas") && document.querySelector(".history-policy")?.innerText.includes("已开启")'))
   const vehicleActions = () => evaluate('[...document.querySelectorAll(".agv-actions button")].map(b => b.getAttribute("aria-label") || b.innerText.trim()).join(",")')
   check('单车只保留车体与视角操作，轨道预览归部件库', await vehicleActions() === '面板特写,复位视角,聚焦大屏')
   await click('.agv-actions .agv-detail-btn')

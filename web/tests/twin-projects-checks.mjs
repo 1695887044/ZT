@@ -33,7 +33,17 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   }
   const projects = async () => { await click('.project-bar .manage'); await visible('.project-item') }
   const editor = name => show(query('.design-bar strong') + '?.textContent === ' + JSON.stringify(name))
-  const speed = query('.design-bar input') + '.value'
+  const speedField = '.design-bar input[aria-label="仿真速度"]'
+  const speed = query(speedField) + '.value'
+  async function files() {
+    await visible('[data-show-files]')
+    if (!await evaluate('!!document.querySelector("[data-lines-example]")')) await click('[data-show-files]')
+  }
+  async function trial() {
+    await evaluate('location.hash="#/simulation"')
+    await press('.demo-mode', '试运行当前拼装')
+    await visible(speedField)
+  }
   const modules = count('[data-module-id]')
   const row = id => '[data-design="' + id + '"]'
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: home })
@@ -50,9 +60,8 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   await input('dialog input', '摩擦线方案')
   await submit(); await editor('摩擦线方案')
   check('创建项目及空白设计，无示例污染', await evaluate(modules + '===0 && !document.querySelector(".dirty")'))
-  await click('[title^="加载可撤销"]'); await show(modules + '>0')
-  await input('.design-bar input', 360)
-  await press('.demo-mode', '试运行当前拼装')
+  await files(); await press('.me-actions', '加载示例闭环'); await show(modules + '>0')
+  await trial(); await input(speedField, 360)
   await input('.demo-payload-select', 'three_axis')
   await press('.design-bar', '保存方案'); await visible('.saved')
   await shot('run')
@@ -65,8 +74,8 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   const b = (await api('projects'))[0].designs.find(d => d.id !== a.id)
   await press(row(b.id), '打开设计'); await editor('双线备选方案')
   await show(modules + '===' + a.modules)
-  check('复制后保留设计，撤销栈独立', await evaluate(speed + '==="360" && document.querySelector(".me-undo-btn").disabled'))
-  await click('[data-lines-example]'); await input('.design-bar input', 580)
+  check('复制后保留设计，撤销栈独立', (await api('designs/' + b.id)).document.speed === 360 && await evaluate('document.querySelector(".me-undo-btn").disabled'))
+  await files(); await click('[data-lines-example]'); await trial(); await input(speedField, 580)
   await press('.design-bar', '保存方案'); await visible('.saved'); await shot('editor')
   await projects(); await shot('projects')
   const copy = await api('designs/' + b.id)
@@ -100,7 +109,7 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   const change = await api('designs/' + a.id)
   change.document.speed = 710
   await api('designs/' + a.id, 'PUT', change)
-  await input('.design-bar input', 605); await press('.design-bar', '保存方案'); await visible('.bar-error')
+  await files(); await press('.me-actions', '加载示例闭环'); await trial(); await input(speedField, 605); await press('.design-bar', '保存方案'); await visible('.bar-error')
   check('另一客户端抢先保存，拒绝覆盖且保留当前修改', (await api('designs/' + a.id)).document.speed === 710 && await evaluate(speed + '==="605" && !!document.querySelector(".dirty")'))
   await press('.design-bar', '另存为'); await input('dialog input', '冲突备份'); await submit(); await editor('冲突备份')
   await projects()
@@ -116,7 +125,7 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   await press('.project-info', '删除项目'); await submit(); await show(count('.project-item') + '===1')
   check('确认后删除方案和项目，其他项目仍完整', (await api('projects/' + p2.id)).designs.length === 3 && (await api('designs/' + a.id + '/versions')).length === 0)
   await click('.nav-btn[data-page=mapeditor]'); await editor('临时地图')
-  await click('[title^="加载可撤销"]'); await show(modules + '>0')
+  await files(); await press('.me-actions', '加载示例闭环'); await show(modules + '>0')
   await input('[data-save-name-input]', '原图')
   await evaluate('document.querySelector("[data-save-current]").click()')
   await visible('.me-save-item'); await click('[data-new-blank-map]')
@@ -125,11 +134,12 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   await input('dialog label:nth-child(2) input', '迁移项目')
   await input('dialog label:nth-child(3) input', '迁移方案'); await submit(); await editor('迁移方案')
   const migrated = (await api('projects')).find(p => p.name === '迁移项目')
+  await files(); await visible('.me-save-item')
   check('本地存档恢复后可直接创建项目与方案，保留原存档并清空跨方案撤销栈', migrated.designs[0].modules === a.modules &&
     await evaluate('!!document.querySelector(".me-save-item") && document.querySelector(".me-undo-btn").disabled && !!document.querySelector(".saved")'))
-  await input('.design-bar input', 390); await press('.design-bar', '保存方案'); await visible('.saved')
+  await trial(); await input(speedField, 390); await press('.design-bar', '保存方案'); await visible('.saved')
   check('迁移后继续写入新方案', (await api('designs/' + migrated.designs[0].id)).document.speed === 390)
-  await input('.design-bar input', 730); await press('.design-bar', '导出草稿')
+  await input(speedField, 730); await press('.design-bar', '导出草稿')
   const exportedSpeed = name => until(async () => JSON.parse(await readFile(join(home, '迁移项目_迁移方案_' + name + '.design.json'), 'utf8')).document.speed, name)
   const draftSpeed = await exportedSpeed('草稿-基于V2')
   await projects(); await press(row(migrated.designs[0].id), '导出已保存 V2')
@@ -140,7 +150,7 @@ export async function checkProjects({ send, show, evaluate, click, shot, check, 
   check('清除搜索恢复原项目', await evaluate(query('.project-info h2') + '.textContent==="迁移项目"'))
   await click('.toolbar .btn.primary'); await input('dialog input', '新厂项目'); await submit()
   await visible('[data-project-created]'); await press('[data-project-created]', '留在迁移项目')
-  await click('.working .link-btn'); await editor('迁移方案')
+  await click('.working .link-btn'); await editor('迁移方案'); await trial()
   check('新建后可留在原草稿，项目创建结果仍在', (await api('projects')).some(p => p.name === '新厂项目') && await evaluate(speed + '==="730" && !!document.querySelector(".dirty")'))
   await press('.design-bar', '保存后导出')
   check('保存后导出使用新增的 V3', await exportedSpeed('已保存-V3') === 730 && (await api('designs/' + migrated.designs[0].id)).revision === 3)

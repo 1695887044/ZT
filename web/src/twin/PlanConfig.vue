@@ -8,7 +8,7 @@ import VehicleManager from './VehicleManager.vue'
 const SignManager = defineAsyncComponent(() => import('../components/signs/SignManager.vue'))
 const BodyMarkManager = defineAsyncComponent(() => import('../components/signs/BodyMarkManager.vue'))
 const props = defineProps({ section:String, editor:Object, targets:Array, cars:Array, plugins:Object, builtinPayloads:Function })
-const emit = defineEmits(['motion', 'back'])
+const emit = defineEmits(['motion', 'back', 'scope-change'])
 const scope = ref('plan'), scenes = shallowRef([]), record = shallowRef(), problem = ref(''), status = ref(''), loadError = ref('')
 const scene = computed(() => scenes.value.find(s => s.id === scope.value))
 const isPlan = computed(() => scope.value === 'plan')
@@ -23,6 +23,7 @@ if (props.section !== 'vehicles') {
     scenes.value = sceneCatalog()
   }).catch(() => { loadError.value='未能读取演示与单件目录，请刷新后重试。' })
 }
+watch(isPlan, value => emit('scope-change', value), { immediate: true })
 watch(scope, () => {
   problem.value = status.value = ''
   record.value = undefined

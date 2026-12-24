@@ -30,6 +30,9 @@ test('两级菜单的折叠键、页面路由分别唯一，所有直达链接�
     }
   }
   assert.equal(resolveRoute('#/singleline').page.group.id, 'twin-simulation')
+  assert.equal(resolveRoute('#/designs').page.key, 'projects')
+  assert.equal(resolveRoute('#/designs').hash, '#/projects?tab=designs')
+  assert.equal(resolveRoute('#/rfid').page.group.id, 'collector-field')
   assert.equal(resolveRoute('#/unknown').page.group.id, 'collector-monitoring')
 })
 
@@ -39,7 +42,7 @@ test('本页导航与另一标签页互不覆盖，旧书签仍指向单模线',
   const { page, hash } = resolveRoute('#/singleline')
   here[page.workspace.id] = hash
   assert.equal(here.twin, '#/demo?scene=single')
-  assert.deepEqual(other, { collector: '#/monitor', twin: '#/demo', settings: '#/projects' })
+  assert.deepEqual(other, { collector: '#/monitor', twin: '#/demo', settings: '#/protocol' })
 })
 
 test('退出监控取消请求、轮询、积压帧与重连，地图和撤销记录保持独立', async t => {

@@ -6,27 +6,28 @@
     <fieldset v-if="draft" :disabled="busy" class="view-stack">
       <section class="card project-config">
         <div class="toolbar">
-          <strong>{{ editingName }}</strong>
+          <strong>{{ pageProjectName }}</strong>
           <span class="badge" :class="dirty ? 'warn' : 'muted'">{{ dirty ? '待保存' : applied ? '与后台一致' : hasSaved ? '已保存 · 未应用' : '未保存' }}</span>
           <span v-if="pendingPaste" class="badge warn">{{ pendingPaste }} 台有待追加文本 · 保存时不包含</span>
+          <span v-if="pageProjectId !== editingId" class="badge blue" data-page-project-badge>正在查看{{ pageProjectId === collectionProjectId ? '后台采集项目' : '指定项目' }}配置，不影响编辑项目</span>
           <span class="spacer"></span>
           <label class="check"><input type="checkbox" v-model="draft.enabled" />启用 PLC 只读采集</label>
           <button class="btn" @click="loadConfig">重新载入</button>
           <button class="btn primary" data-save-plc :disabled="!dirty && hasSaved" @click="save">保存配置</button>
         </div>
         <div class="toolbar collection-row">
-          <span class="note">保存只更新本项目。{{ isRunning ? '应用后更新当前 PLC 连接。' : '切换前，后台继续使用原项目。' }}</span>
+          <span class="note">保存只更新本项目。{{ isPageRunning ? '应用后更新当前 PLC 连接。' : '切换前，后台继续使用原项目。' }}</span>
           <span class="spacer"></span>
           <button class="btn" data-activate-plc :disabled="dirty || !hasSaved || !running || !!collectionError || applied || switching" @click="ask">
-            {{ isRunning ? '应用已保存配置' : '切换采集到此项目' }}
+            {{ isPageRunning ? '应用已保存配置' : '切换采集到此项目' }}
           </button>
         </div>
       </section>
       <ProjectDialog v-if="confirmation" :title="confirmation.same ? '应用通讯配置' : '切换后台采集项目'"
         :busy="switching" :action="confirmation.same ? '确认应用' : '确认切换'" :error="switchError"
         @submit="confirmSwitch" @close="confirmation = null">
-        <p v-if="!confirmation.same">将停止「{{ confirmation.from }}」的采集，断开当前设备与调试连接，切换到「{{ editingName }}」。所有连接此服务的页面都会受影响。</p>
-        <p v-else>将更新「{{ editingName }}」的 PLC 采集设置。发生变化的设备将重新连接。</p>
+        <p v-if="!confirmation.same">将停止「{{ confirmation.from }}」的采集，断开当前设备与调试连接，切换到「{{ pageProjectName }}」。所有连接此服务的页面都会受影响。</p>
+        <p v-else>将更新「{{ pageProjectName }}」的 PLC 采集设置。发生变化的设备将重新连接。</p>
         <strong>{{ draft.enabled ? '启用 ' + draft.sources.filter(s => s.enabled).length + ' 台 PLC 设备' : 'PLC 采集将关闭，TCP 报文监听保留' }}</strong>
       </ProjectDialog>
       <div v-if="!draft.sources.length" class="card welcome">
@@ -133,24 +134,24 @@ import { editSource, newSource, packSource } from '../plcEditor'
 import { usePlcDraft } from '../plcDrafts.js'
 import PlcVariables from '../components/PlcVariables.vue'
 import ProjectDialog from '../twin/ProjectDialog.vue'
-import { editingId, editingName, projectUrl, running, collectionError, refreshCollection, isRunning, activate, switching } from '../platform/projects.js'
+import { editingId, pageProjectId, pageProjectName, collectionProjectId, projectUrl, running, collectionError, refreshCollection, isPageRunning, activate, switching } from '../platform/projects.js'
 
-const project = editingId.value
+const project = pageProjectId.value
 const configUrl = projectUrl('/api/plc/config', project)
 const { state, dirty, pendingPaste, unsaved, syncDraft } = usePlcDraft(project)
 const { draft, protocols, version, original, revisions, selected, hasSaved, paste, busy, error, failedSource, corrected } = toRefs(state)
 const confirmation = ref(null), switchError = ref('')
-const applied = computed(() => isRunning.value && !running.value.error && version.value === running.value.version && hasSaved.value)
+const applied = computed(() => isPageRunning.value && !running.value.error && version.value === running.value.version && hasSaved.value)
 function ask() {
   switchError.value = ''
-  confirmation.value = { from: running.value.name, same: isRunning.value, run: running.value.run, version: version.value }
+  confirmation.value = { from: running.value.name, same: isPageRunning.value, run: running.value.run, version: version.value }
 }
 async function confirmSwitch() {
   const target = confirmation.value
   try {
     await activate(project, target.version, target.run)
     confirmation.value = null
-    showToast('已应用「' + editingName.value + '」的采集配置')
+    showToast('已应用「' + pageProjectName.value + '」的采集配置')
   } catch (e) {
     switchError.value = e.message
     await refreshCollection()

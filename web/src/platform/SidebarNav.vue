@@ -56,7 +56,7 @@ function restore() {
     const saved = JSON.parse(localStorage.getItem(storageKey))
     if (Array.isArray(saved)) return saved.filter(id => typeof id === 'string')
   } catch { /* 本地存储不可用时仍可在当前页面折叠 */ }
-  return ['twin', 'twin-design', 'twin-config', 'twin-parts', 'twin-simulation', 'collector', 'collector-monitoring']
+  return ['twin', 'twin-design', 'twin-config', 'twin-parts', 'twin-simulation', 'collector', 'collector-monitoring', 'collector-field']
 }
 
 const expanded = reactive(new Set(restore()))

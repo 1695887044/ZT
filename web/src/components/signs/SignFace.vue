@@ -24,7 +24,9 @@ import { LEVELS, itemLevel } from './signRules.js'
 const props = defineProps({ layout: Object, values: Object, editable: Boolean, selected: String, readAt: Function, active: { type: Boolean, default: true } })
 const read = useSignPlc(() => props.active && !props.readAt && props.layout.items.some(i => i.plc?.deviceId && i.plc.variable))
 const cells = computed(() => props.layout.items.map(i => {
-  const reading = i.plc && props.active ? (props.readAt || read)(i.plc) : null
+  const reading = i.plc && props.active
+    ? (props.readAt ? props.readAt(i.plc, i.rules ? undefined : props.values?.lineId) : read(i.plc))
+    : null
   const value = itemValue(i, props.values, reading)
   const level = itemLevel(i, value)
   const status = reading?.status || (i.rules && !level ? '无有效读数或条件' : '')

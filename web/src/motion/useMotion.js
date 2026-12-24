@@ -3,7 +3,7 @@ import { editingId, isRunning, running, collectionError } from '../platform/proj
 import { observeMotion } from '../components/signs/signPlc.js'
 import { liveFeedback, makeHistory, pointKey, evaluate } from './timeline.js'
 import { checkOccupancy, locate, indexesFor, targetsFor } from './route.js'
-import { bindingKey, emptyMotion, maxDelay } from './registry.js'
+import { bindingKey, emptyMotion, maxDelay, lineDelay, withLineDelay } from './registry.js'
 import { casePeriod, createCaseReplay, isSample } from './caseReplay.js'
 
 export function useMotion({plans, config, payload, signs, source}) {
@@ -32,7 +32,7 @@ export function useMotion({plans, config, payload, signs, source}) {
     replay=null; casePaused.value=false; caseTime.value=0; receivedTag.value=''
     get=null; started=null; tick=0; sampled=0
   }
-  watch(()=>config.value?.delay,()=>{ if(source.value){epoch.value++;report.value=[];playback.value=null} },{flush:'sync'})
+  watch([()=>config.value?.delay,()=>config.value?.lineDelays],()=>{ if(source.value){epoch.value++;report.value=[];playback.value=null} },{flush:'sync'})
   function record(p) {
     const id=pointKey(p), sample=get(p)
     if (sample.status || sample.value==null || !Number.isFinite(sample.updatedAt)) {
@@ -88,18 +88,21 @@ export function useMotion({plans, config, payload, signs, source}) {
     const id=bindingKey(target,f.key)
     history.append(id,Date.now(),value)
   }
-  function readAt(p) {
+  function readAt(p,lineId) {
     if (source.value!=='live') return {status:'未开启直播'}
     register(p)
-    const id=pointKey(p),time=playback.value
-    if (!get || time==null || issues.has(id)) return { status:issues.get(id)||status.value||'正在缓冲' }
+    // 报警规则读取最新采样，画面与负载按所属线路取历史值。
+    const delay=lineId ? lineDelay(config.value,lineId) : 0
+    const id=pointKey(p),time=playback.value==null ? null : playback.value-delay*1000
+    if (!get || time==null || time<started || issues.has(id)) return { status:issues.get(id)||status.value||'正在缓冲' }
     return history.read(p,time)
   }
-  function rowsAt(t) {
-    const manualMode=source.value==='manual', ready=t>=started
+  function rowsAt(time, delayed=false) {
+    const manualMode=source.value==='manual'
     const result=[]
     for (const item of manualMode?fields.value:bound.value) {
       const {target,f,binding,key}=item
+      const t=delayed ? time-lineDelay(config.value,target.lineId)*1000 : time
       let sample
       if (manualMode) {
         const row=history.around(key,t)
@@ -109,7 +112,7 @@ export function useMotion({plans, config, payload, signs, source}) {
       } else {
         const failure=Object.values(binding.points).map(p=>isSample(p)!==!!replay ?
           (replay?'回放不读取现场点位':'模拟点位仅供案例回放') : issues.get(pointKey(p))).find(Boolean)
-        sample=failure?{status:failure}:ready?evaluate(binding,history,t):{status:'缓冲中'}
+        sample=failure?{status:failure}:t>=started?evaluate(binding,history,t):{status:'缓冲中'}
       }
       if (target.ready===false) sample={status:target.issue || '线路不可运行'}
       else if (f.driver==='rfid' && sample.left) sample=locate(indexes.value.get(target.vehicle),sample,t)
@@ -128,21 +131,21 @@ export function useMotion({plans, config, payload, signs, source}) {
       lastFrame=current
       replay(clock)
     }
-    const now=replay?clock:Date.now()+(session?.offset||0), delay=config.value?.delay??0
-    const t=now-delay*1000
+    const now=replay?clock:Date.now()+(session?.offset||0)
+    const t=source.value==='live' ? now : now-(config.value?.delay??0)*1000
     if (started==null) return []
     if (get && now-sampled>=200) {
       sampled=now
       for (const p of refs.values()) record(p)
     }
-    const ready=t>=started
-    status.value=ready ? '' : '缓冲中 · 还需 '+Math.ceil((started-t)/1000)+' 秒'
-    playback.value=ready ? t : null
-    const result=rowsAt(t)
+    const isLive=source.value==='live'
+    playback.value=now
+    const result=rowsAt(t,isLive)
+    status.value=result.some(row=>row.status==='缓冲中') ? '部分反馈正在缓冲' : ''
     if (now-tick>=120) {
       tick=now
       if (source.value==='live') {
-        const current=delay ? rowsAt(now) : result
+        const current=config.value?.delay || config.value?.lineDelays ? rowsAt(now) : result
         live.value=liveFeedback(current.filter(isLiveBinding),history,now,live.value)
       }
       if (replay) {
@@ -155,9 +158,14 @@ export function useMotion({plans, config, payload, signs, source}) {
     }
     return result
   }
-  function setDelay(seconds) {
+  function setDelay(seconds,lineId) {
     if (Number.isFinite(seconds) && seconds>=0 && seconds<=maxDelay) {
-      config.value={...(config.value||emptyMotion()),delay:seconds}
+      if (source.value==='live') {
+        if (!plans.value.some(p=>p.line.id===lineId)) return
+        config.value=withLineDelay(config.value,lineId,seconds)
+      } else if (source.value==='case') {
+        config.value={...(config.value||emptyMotion()),delay:seconds}
+      }
       tick=-Infinity
     }
   }

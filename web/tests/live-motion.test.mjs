@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { effectScope, ref, shallowRef } from 'vue'
+import { useMotion } from '../src/motion/useMotion.js'
+import { selectedProject, running } from '../src/platform/projects.js'
 import { Group } from 'three'
 import { motionFields, bindingKey, validateMotion, emptyMotion } from '../src/motion/registry.js'
 import { liveFeedback, makeHistory, pointKey, evaluate } from '../src/motion/timeline.js'
@@ -57,6 +60,58 @@ test('只绑定 RFID 即可保存并回读；旧方案格式保持原样',()=>{
   const key2=bindingKey({id:'module:1',partId:'track-translation'},'position')
   assert.throws(()=>validateMotion({...emptyMotion(),bindings:{[key2]:{...axis,min:0}}}),/起点/)
 })
+test('双线直播共用一个采样点仍按线路取值，实时报警和反馈时间不延后', t => {
+  const { instances, lines } = createLineExample()
+  const plans = planLineRuns(instances, lines)
+  const [a, b] = lines.map(line => line.id)
+  const point = plc('占用')
+  const bindings = {}
+  for (const line of lines) {
+    const target = targetsFor(plans).find(x => x.lineId === line.id && x.fields.some(f => f.key === 'occupied'))
+    bindings[bindingKey(target, 'occupied')] = { mode: 'flag', points: { value: point } }
+  }
+  const config = ref({ delay: 1, bindings }), source = ref('')
+  const scope = effectScope()
+  const old = { location: globalThis.location, socket: globalThis.WebSocket, project: selectedProject.value, run: running.value }
+  t.after(() => {
+    scope.stop()
+    selectedProject.value = old.project
+    running.value = old.run
+    globalThis.WebSocket = old.socket
+    if (old.location === undefined) delete globalThis.location
+    else globalThis.location = old.location
+  })
+  let socket, now = 10000
+  t.mock.method(Date, 'now', () => now)
+  globalThis.location = { protocol: 'http:', host: 'localhost' }
+  globalThis.WebSocket = class { constructor() { socket = this } close() {} }
+  selectedProject.value = 'legacy'
+  running.value = { projectId: 'legacy', run: 'mock' }
+  const engine = scope.run(() => useMotion({ plans: shallowRef(plans), config, source, payload: ref({}), signs: ref({ boards: [] }) }))
+  source.value = 'live'
+  const push = msg => socket.onmessage({ data: JSON.stringify(msg) })
+  push({ type: 'init', projectId: 'legacy', runId: 'mock', devices: [] })
+  const sample = value => push({ type: 'device', device: { key: 'plc:table', connected: true,
+    plc: { variables: [{ name: point.variable, value, updatedAt: now, quality: 'Good' }] } } })
+  sample(0)
+  engine.setDelay(0, b)
+  const values = () => Object.fromEntries(engine.frame().map(r => [r.target.lineId, r.value]))
+  assert.deepEqual(values(), { [a]: undefined, [b]: false })
+  now += 1500
+  sample(1)
+  assert.deepEqual(values(), { [a]: false, [b]: true })
+  assert.equal(engine.readAt(point, a).value, 0)
+  assert.equal(engine.readAt(point).value, 1)
+  assert.equal(engine.live.value.updatedAt, now)
+  engine.setDelay(2.5, a)
+  engine.setDelay(61, b)
+  engine.setDelay(1, 'unknown')
+  assert.deepEqual(config.value.lineDelays, { [a]: 2.5, [b]: 0 })
+  assert.deepEqual(normalizeDocument({ ...blankDesign(), motion: config.value }).motion.lineDelays, config.value.lineDelays)
+  for (const invalid of [null, [], { [a]: -1 }, { [b]: 61 }, { [a]: '2' }])
+    assert.throws(() => validateMotion({ ...emptyMotion(), lineDelays: invalid }), /线路延时/)
+})
+
 test('连续反馈可反向标定，恒值心跳不会使后续变化提前移动',()=>{
   const h=makeHistory()
   bind(h,axis.points.value,[[0,250],[500,250],[700,0]])

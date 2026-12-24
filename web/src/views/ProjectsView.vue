@@ -1,16 +1,19 @@
 <template>
   <div class="project-page">
     <header class="toolbar">
-      <div><h2>{{ designsOnly ? '方案管理' : '项目管理' }}</h2><p>选择项目仅切换编辑内容。后台采集请在「通讯配置」中手动切换。</p></div>
+      <div><h2>项目与方案</h2><p>{{ designsOnly ? '浏览其他项目不会切换编辑内容。' : '选择项目仅切换编辑内容。' }}后台采集请在「通讯配置」中手动切换。</p></div>
       <div class="btn-row">
         <button class="btn" :disabled="busy" @click="run(refresh)">刷新</button>
-        <button v-if="designsOnly" class="btn" @click="emit('navigate', 'projects')">管理项目</button>
-        <button v-else class="btn" :disabled="busy" @click="projectFileInput.click()">导入项目</button>
+        <button v-if="!designsOnly" class="btn" :disabled="busy" @click="projectFileInput.click()">导入项目</button>
         <button v-if="!designsOnly" class="btn primary" :disabled="busy" @click="projectForm()">＋ 新建项目</button>
       </div>
       <input ref="projectFileInput" hidden type="file" accept=".json" aria-label="项目文件" @change="importFile($event, true)" />
       <input ref="designFileInput" hidden type="file" accept=".json" aria-label="方案文件" @change="importFile($event, false)" />
     </header>
+    <div class="manage-tabs" role="tablist" aria-label="项目与方案视图">
+      <button type="button" role="tab" class="manage-tab" :class="{ on: !designsOnly }" :aria-selected="!designsOnly" data-tab="projects" @click="setTab('projects')">项目概览</button>
+      <button type="button" role="tab" class="manage-tab" :class="{ on: designsOnly }" :aria-selected="designsOnly" data-tab="designs" @click="setTab('designs')">方案管理</button>
+    </div>
     <div v-if="error && !modal" role="alert" class="banner err">{{ error }}</div>
     <div v-if="created && created.id !== selectedProject" class="working" role="status" data-project-created>
       <span>「{{ created.name }}」已创建，当前草稿已保留。要切换到新项目吗？</span>
@@ -22,13 +25,13 @@
       <button class="link-btn" @click="emit('navigate', 'mapeditor')">继续编辑 →</button>
       <button v-if="current" class="link-btn" :disabled="busy" @click="leaveDesign">关闭方案</button>
     </div>
-    <div :class="{ 'project-layout': !designsOnly }">
-      <aside v-if="!designsOnly" class="card directory">
+    <div class="project-layout">
+      <aside class="card directory" :class="{ 'design-picker': designsOnly }">
         <header><h3>全部项目 <small>{{ projects.length }}</small></h3>
           <input v-model.trim="search" :disabled="busy" type="search" placeholder="搜索项目、编号、客户或现场" aria-label="搜索项目" />
         </header>
         <div class="project-scroll">
-          <button v-for="p in filtered" :key="p.id" class="project-item" :disabled="busy" :aria-current="p.id === project?.id ? 'true' : undefined" @click="selectProject(p.id)">
+          <button v-for="p in filtered" :key="p.id" class="project-item" :class="{ 'view-chosen': designsOnly && p.id === project?.id }" :disabled="busy" :aria-current="p.id === project?.id ? 'true' : undefined" @click="chooseListProject(p)">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z M3 10h18" /></svg>
             <span><b>{{ p.name }}</b><small>{{ [p.code,p.customer].filter(Boolean).join(' · ') || '更新于 ' + date(p.updated) }}</small></span>
             <small>{{ p.designs.length }} 套</small>
@@ -37,7 +40,7 @@
         </div>
       </aside>
       <section v-if="project" class="card details">
-        <header class="project-info">
+        <header v-if="!designsOnly" class="project-info">
           <div class="toolbar">
             <h2>{{ project.name }}</h2>
             <div class="btn-row">
@@ -54,7 +57,7 @@
           <p v-if="project.note" class="note">{{ project.note }}</p>
         </header>
         <div class="toolbar design-title">
-          <h3>设计方案 <small>{{ project.designs.length }}</small></h3>
+          <div><h3>{{ designsOnly ? project.name + ' · 方案列表' : '设计方案' }} <small>{{ project.designs.length }}</small></h3><p v-if="designsOnly" style="margin:4px 0 0">打开或新建方案时会切换编辑项目。</p></div>
           <div class="btn-row">
             <button class="btn" :disabled="busy" @click="designFileInput.click()">导入方案或地图</button>
             <button class="btn primary" :disabled="busy" @click="newDesign">＋ 新建方案</button>
@@ -80,7 +83,7 @@
         </div>
       </section>
       <section v-else class="card empty">
-        <template v-if="designsOnly && projects.length"><h3>请选择要编辑的项目</h3><button class="btn" @click="emit('navigate', 'projects')">前往项目管理</button></template>
+        <template v-if="designsOnly && filtered.length"><h3>请选择项目查看方案</h3><p>在左侧选择项目即可浏览方案，当前编辑内容会保留。</p></template>
         <template v-else-if="filtered.length">
           <h3>请选择要管理的项目</h3><p>搜索仅筛选列表。点选项目后才会切换编辑内容。</p>
           <button v-if="search" class="link-btn" @click="search = ''">清除搜索</button>
@@ -123,7 +126,11 @@
 import { computed, ref, shallowRef, onBeforeUnmount, watch } from 'vue'
 import { get, post, put, del } from '../api.js'
 import { selectProject, directory, running } from '../platform/projects.js'
-const designsOnly = location.hash === '#/designs'
+const props = defineProps({ initialTab: { type: String, default: '' } })
+const designsOnly = computed(() => props.initialTab === 'designs')
+function setTab(tab) {
+  location.hash = tab === 'designs' ? '#/projects?tab=designs' : '#/projects'
+}
 import ProjectDialog from '../twin/ProjectDialog.vue'
 import { blankDesign, readFile } from '../twin/designDocument.js'
 import { current, dirty, selectedProject, saving, listProjects, projectsUrl, designUrl, downloadDesign, downloadProject,
@@ -134,9 +141,16 @@ const projects = shallowRef([]), search = ref(''), error = ref(''), pending = re
 const busy = computed(() => pending.value || saving.value)
 const modal = shallowRef(null), form = ref({}), projectFileInput = ref(null), designFileInput = ref(null)
 const filtered = computed(() => projects.value.filter(p => [p.name,p.code,p.customer,p.site].some(v => v.toLowerCase().includes(search.value.toLowerCase()))))
-const project = computed(() => filtered.value.find(p => p.id === selectedProject.value))
+const viewProjectId = ref('')
+const project = computed(() => designsOnly.value
+  ? filtered.value.find(p => p.id === (viewProjectId.value || selectedProject.value))
+  : filtered.value.find(p => p.id === selectedProject.value))
+function chooseListProject(p) {
+  if (designsOnly.value) viewProjectId.value = p.id
+  else selectProject(p.id)
+}
 const created = shallowRef(null)
-watch(selectedProject, () => { created.value = null })
+watch(selectedProject, () => { created.value = null; viewProjectId.value = '' })
 const date = ts => new Date(ts).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 let mounted = true
 onBeforeUnmount(() => { mounted = false })
@@ -150,7 +164,7 @@ async function refresh() {
   projects.value = await listProjects()
   if (!mounted) return
   directory.value = projects.value
-  if (!dirty.value && !projects.value.some(p => p.id === selectedProject.value) && selectedProject.value !== 'legacy')
+  if (!designsOnly.value && !dirty.value && !projects.value.some(p => p.id === selectedProject.value) && selectedProject.value !== 'legacy')
     selectProject(projects.value[0]?.id || 'legacy')
   const parent = projects.value.find(p => p.id === current.value?.projectId)
   if (parent) current.value = { ...current.value, projectName: parent.name }
@@ -248,7 +262,7 @@ function submit() {
     }
     if (!mounted) return
     modal.value = null; search.value = ''
-    if (select && !(kind === 'remove' && !design)) selectProject(select)
+    if (!designsOnly.value && select && !(kind === 'remove' && !design)) selectProject(select)
     await refresh()
   })
 }
@@ -265,6 +279,10 @@ h3 small { font-size: 12px; margin-left: 5px; font-variant-numeric: tabular-nums
 .toolbar > *, .design-row > *, .working > *, .btn-row { min-width: 0; }
 .working { padding: 10px 16px; background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); border-radius: 10px; justify-content: start; }
 .working span { margin-right: auto; font-weight: 500; }
+.manage-tabs { display: inline-flex; align-self: start; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--line); width: fit-content; }
+.manage-tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 18px; border-radius: 7px; cursor: pointer; }
+.manage-tab.on { background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(37,99,235,.22); }
+.project-item.view-chosen { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-border); }
 .project-layout { display: grid; grid-template-columns: clamp(238px, 25%, 320px) minmax(0,1fr); gap: 18px; align-items: start; }
 .directory { padding-bottom: 10px; }
 .directory header { padding: 18px 16px 12px; }

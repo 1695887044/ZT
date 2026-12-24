@@ -64,10 +64,16 @@
         </button>
       </div>
       <div class="actions">
-        <button v-if="platform" class="btn" data-survey-records :disabled="surveyBlocked" :title="surveyBlocked ? '请先结束读写并核实车辆状态' : '复核当前车的读取记录，不发送控制命令'" @click="openSurvey">巡线建图</button>
+        <span class="bar-label">{{ writing ? '写卡辅助' : '读卡辅助' }}</span>
         <button v-if="live && !car.readRequested && !writing && !car.writePending" class="btn danger" :disabled="!available" @click="stopRead">停止读卡</button>
         <button class="btn" :disabled="live && !car.id" @click="openPanel('frame')"><Icon name="code" />报文预览</button>
         <button v-if="!live" class="btn ghost" title="重置当前小车的示例" aria-label="重置示例" :disabled="busy" @click="openPanel('reset')"><Icon name="reset" /><span>重置示例</span></button>
+      </div>
+    </div>
+    <div class="safety-bar" :class="{ sim: !live }" data-rfid-safety-bar>
+      <div class="safety-caption">
+        <strong>{{ live ? '现场安全控制' : '模拟安全控制' }}</strong>
+        <small>{{ live ? '直接作用于当前采集项目的车辆 · 需现场核实' : '仅中断本页模拟任务，不影响实车' }}</small>
       </div>
       <RfidTraffic v-bind="traffic" @stop="holdTraffic" @release="openPanel('release')" />
     </div>
@@ -137,6 +143,7 @@
           <h3>读取记录</h3><span class="count">{{ car.rows.length }}</span>
           <div class="tools">
             <label class="find"><Icon name="search" /><input v-model.trim="query" type="search" placeholder="搜索 UID" aria-label="搜索 UID" /></label>
+            <button v-if="platform" class="btn" data-survey-records :disabled="surveyBlocked" :title="surveyBlocked ? '请先结束读写并核实车辆状态' : '将当前车读取记录带入巡线建图复核，不发送控制命令'" @click="openSurvey">用记录巡线建图</button>
             <button class="btn" :disabled="reading || !records.length" @click="download"><Icon name="save" />导出 JSON</button>
             <button class="icon-btn danger" :disabled="reading || !car.rows.length" aria-label="清空读取记录" title="清空全部读取记录" @click="openPanel('clear')"><Icon name="bin" /></button>
           </div>

@@ -34,7 +34,7 @@ export function targetsFor(plans,payloads = {}) {
       const name=item.name||item.moduleId
       add('module:'+item.id,'track-'+id,name.endsWith(' '+item.id)?name:name+' · '+item.id,{ module:item.id, lineId:line.id })
       for (const marker of item.markers?.photoelectric || []) {
-        add(markerKey(item,'photoelectric',marker),'attachment-sensor',marker.id+' · '+item.id,{ sensor:item.id })
+        add(markerKey(item,'photoelectric',marker),'attachment-sensor',marker.id+' · '+item.id,{ sensor:item.id, lineId:line.id })
       }
     }
   }

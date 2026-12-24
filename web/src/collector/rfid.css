@@ -57,11 +57,37 @@ button svg { width: 16px; height: 16px; }
 .current { gap: 6px; color: var(--accent-text); letter-spacing: .6px; }
 .protocol strong { font-size: 18px; line-height: 25px; }
 .switchbar {
-  position: sticky; top: var(--rfid-top, 0px); z-index: 8; background: var(--bg);
+  background: var(--bg);
   gap: 17px; min-height: 64px; margin: 6px 0 16px; border-bottom: 1px solid var(--line-strong);
 }
 .switchbar .actions { margin-left: auto; }
-.switchbar .traffic { flex-shrink: 0; }
+.safety-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border: 1px solid var(--err-border, #fca5a5); border-left: 4px solid #dc2626; border-radius: 10px; background: var(--err-soft, #fff5f5); }
+.safety-bar.sim { border-color: var(--line); border-left-color: var(--accent); background: var(--bg-subtle); }
+.safety-caption { display: grid; gap: 2px; }
+.safety-caption strong { font-size: 13px; color: var(--text); }
+.safety-caption small { font-size: 11.5px; color: var(--muted); }
+.bar-label { font-size: 11.5px; color: var(--muted); margin-right: 2px; }
+.safety-bar :deep(.traffic) { border-left: 0; padding-left: 0; }
+.safety-bar {
+  position: sticky; top: var(--rfid-top, 0px); z-index: 8; margin-bottom: 16px;
+  background-image: linear-gradient(var(--err-soft), var(--err-soft)); background-color: var(--surface);
+}
+.reads header, .reads .tools { flex-wrap: wrap; }
+.reads .find { min-width: 0; }
+@container rfid (max-width: 599px) {
+  .reads .find { flex-basis: 100%; }
+  .reads .tools { justify-content: flex-end; }
+  .safety-bar { gap: 6px; padding: 8px; }
+  .safety-bar :deep(.traffic) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .safety-bar :deep(.status) { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px; }
+  .safety-bar :deep(.status span) { max-width: none; }
+  .safety-bar :deep(.traffic button) { max-width: none; padding-inline: 3px; }
+  .safety-caption small, .bar-label { display: none; }
+}
+@container rfid (max-width: 345px) {
+  .reads .tools { gap: 4px; }
+  .reads .tools .btn { padding-inline: 5px; font-size: 12px; }
+}
 .write-fields { display: contents; border: 0; padding: 0; margin: 0; }
 .write-fields:disabled .seg, .write-fields:disabled .flags { opacity: .6; }
 .modal-top { position: sticky; top: 0; z-index: 2; background: var(--surface); }
@@ -196,7 +222,6 @@ dialog::backdrop { background: rgba(15,29,55,.38); backdrop-filter: blur(2px); }
   .switchbar { flex-wrap: wrap; padding-bottom: 10px; gap: 8px; }
   .tabs { height: 46px; }
   .tabs button[aria-selected=true]::after { bottom: 0; }
-  .switchbar .traffic { flex: 1 0 100%; }
 }
 @container rfid (max-width: 780px) {
   .work { grid-template-columns: minmax(0,1fr); --gutter: 16px; }
@@ -280,4 +305,3 @@ dialog::backdrop { background: rgba(15,29,55,.38); backdrop-filter: blur(2px); }
   footer { min-height: 40px; padding-block: 8px; }
   .notice { margin-top: 10px; }
 }
-

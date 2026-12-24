@@ -7,7 +7,6 @@ export const settings = {
       id: 'settings-project',
       label: '项目设置',
       pages: [
-        { key: 'projects', label: '项目管理', icon: 'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z M3 10h18', load: () => import('../views/ProjectsView.vue') },
         { key: 'protocol', label: '协议配置', icon: 'M7 3h7l4 4v14H7z M11 12l-2 2 2 2 M15 12l2 2-2 2', load: () => import('../views/ProtocolView.vue') },
         { key: 'plc', label: '通讯配置', icon: 'M8 3h8v6H8z M12 9v4 M5 17v-4h14v4 M2 17h6v4H2z M16 17h6v4h-6z', load: () => import('../views/PlcView.vue') },
       ]

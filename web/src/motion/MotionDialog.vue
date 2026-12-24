@@ -5,7 +5,7 @@ import { request } from '../api.js'
 import { payloadSources } from '../components/payloads/payloadData.js'
 import { usePayloadRead } from '../components/signs/signPlc.js'
 import { caseSource, isSample } from './caseReplay.js'
-import { bindingKey, driverNames, emptyMotion, slots, validateMotion, maxDelay } from './registry.js'
+import { bindingKey, driverNames, emptyMotion, slots, validateMotion, maxDelay, lineDelay, withLineDelay } from './registry.js'
 import { groupMotionTargets } from './groups.js'
 const props=defineProps({targets:Array, indexes:Map, config:Object, configureOnly:Boolean})
 const emit=defineEmits(['close','apply'])
@@ -15,6 +15,10 @@ const project=editingId.value
 watch(draft,()=>{problem.value=''}, {deep:true})
 const choices=computed(()=>groupMotionTargets(props.targets))
 const chosen=computed(()=>choices.value.find(t=>t.id===selected.value))
+const chosenDelay = computed({
+  get: () => lineDelay(draft.value, chosen.value?.lineId),
+  set: seconds => { draft.value = withLineDelay(draft.value, chosen.value.lineId, seconds) }
+})
 const fields=computed(()=>chosen.value?.groups.flatMap(g=>g.fields)||[])
 const isBound=t=>t.groups.some(g=>g.fields.some(f=>draft.value.bindings[f.id]))
 const legacyCargo=computed(()=>chosen.value?.vehicle && bindingKey(chosen.value,'cargo'))
@@ -86,7 +90,7 @@ function apply(){
     <header><div><strong>运行属性</strong> <span> {{ editingName }} · 只读</span></div><button type="button" class="btn small ghost" @click="emit('close')">取消</button></header>
     <section class="choices">
       <label>部件实例<select v-model="selected" data-motion-target><option v-for="t of choices" :key="t.id" :value="t.id" :class="{ 'tone-err': t.issue }">{{ isBound(t)?'● ':'' }}{{ t.label }}{{ t.issue ? ' · 暂不运行' : '' }}</option></select></label>
-      <label v-if="!configureOnly">整场延时（秒）<input v-model.number="draft.delay" data-motion-delay type="number" min="0" :max="maxDelay" step="0.1"></label>
+      <label v-if="!configureOnly && chosen?.lineId" :title="chosen.lineId + ' · 同线部件共用'">{{chosen.lineId}} 线路延时（秒）<input v-model.number="chosenDelay" data-motion-delay type="number" min="0" :max="maxDelay" step="0.1"></label>
       <button type="button" class="btn small" :disabled="busy" @click="refresh">{{ busy?'读取中…':'刷新点表' }}</button>
     </section>
     <main>

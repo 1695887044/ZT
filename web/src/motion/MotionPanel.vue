@@ -4,7 +4,7 @@ import { editingName } from '../platform/projects.js'
 import { maxDelay } from './registry.js'
 import { groupMotionTargets } from './groups.js'
 import { casePeriod } from './caseReplay.js'
-const props=defineProps({engine:Object,source:String,delay:Number})
+const props=defineProps({engine:Object,source:String,delay:Number,line:Object})
 const {targets,indexes,status,report,bound,manual,manualSelection,setDelay,casePaused,caseTime,receivedTag,seekCase}=props.engine
 const delayError=ref('')
 function changeDelay(input) {
@@ -14,7 +14,7 @@ function changeDelay(input) {
     input.value=props.delay
     return
   }
-  setDelay(input.valueAsNumber)
+  setDelay(input.valueAsNumber,props.line?.id)
 }
 const choices=computed(()=>{
   const rows=groupMotionTargets(targets.value)
@@ -33,17 +33,17 @@ function input(owner,f,v){ values.value[f.id]=v;manual(owner,f,v) }
 </script>
 <template>
   <aside class="feedback" data-motion-panel>
-    <div class="heading"><strong>{{source==='case'?'双线案例':source==='manual'?'手动调试':'现场直播'}}</strong><span>{{source==='case'?'本地模拟':'只读 · '+editingName}}</span></div>
+    <div class="heading"><strong>{{source==='case'?'双线案例':source==='manual'?'手动调试':'现场直播'}}</strong><span>{{source==='case'?'本地模拟':source==='live'?'只读 · '+editingName+' 现场反馈':'本机手动值 · 仅仿真'}}</span></div>
     <template v-if="source==='case'">
       <div class="heading"><span>画面进度</span><b data-case-time>{{caseTime.toFixed(1)}} / {{casePeriod/1000}} 秒</b></div>
       <input type="range" aria-label="回放进度" data-case-seek min="0" :max="casePeriod/1000-0.1" step="0.1" :value="caseTime" @input="seekCase($event.target.valueAsNumber)">
       <div class="tags"><button class="btn small" data-case-pause @click="casePaused=!casePaused">{{casePaused?'继续':'暂停'}}</button><button class="btn small" data-case-restart @click="seekCase(0,false)">从头播放</button></div>
       <div class="heading" v-if="receivedTag"><span>最新模拟读卡 · 主线</span><b data-case-tag>{{receivedTag}}</b></div>
     </template>
-    <label class="time">整场延时（秒）<input :value="delay" data-play-delay type="number" min="0" :max="maxDelay" step="0.1" @change="changeDelay($event.target)"></label>
+    <label v-if="source==='case'||line" class="time">{{source==='case'?'案例延时':line.name+' 延时'}}（秒）<input :aria-label="(source==='case'?'案例延时':'线路延时')+'（左侧面板）'" :value="delay" data-play-delay type="number" min="0" :max="maxDelay" step="0.1" @change="changeDelay($event.target)"></label>
     <p v-if="delayError" role="alert" class="warn">{{delayError}}</p>
     <p v-if="source==='case'">{{delay?'对比最新卡号与下方画面读数。卡间位置由先后两次读卡估算。':'当前显示最新读卡位置。改为 3 秒可观察卡间插值。'}}</p>
-    <p v-else>{{ delay ? '画面延后 '+delay+' 秒，实时报警不延时。' : '显示最新确认位置。' }}</p>
+    <p v-else-if="line">{{ delay ? '本线画面延后 '+delay+' 秒，实时报警不延时。' : '显示最新确认位置。' }}</p>
     <p v-if="status" role="status" class="warn">{{ status }}</p>
     <template v-if="source==='manual'">
       <label>调试部件<select :value="target?.id" :class="{ mismatch: target?.issue }" @change="manualSelection=$event.target.value" data-test-target><option v-for="t in choices" :key="t.id" :value="t.id" :class="{ mismatch: t.issue }">{{ t.label }}</option></select></label>

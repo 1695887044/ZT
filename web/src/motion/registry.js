@@ -40,6 +40,15 @@ export function motionFields(id, pluginFields) {
 export const payloadParts = { pallet: 'payload-pallet', three_axis: 'payload-three-axis', lift_dual_belt: 'payload-lift-dual-belt' }
 export const maxDelay = 60
 export function emptyMotion() { return { delay: 0, bindings: {} } }
+// 老方案仅有 delay。直播逐线覆盖，案例回放继续使用原有时间轴。
+export function lineDelay(config, lineId) {
+  return lineId && config?.lineDelays && Object.hasOwn(config.lineDelays, lineId)
+    ? config.lineDelays[lineId] : config?.delay ?? 0
+}
+export function withLineDelay(config, lineId, seconds) {
+  const base = config || emptyMotion()
+  return { ...base, lineDelays: { ...base.lineDelays, [lineId]: seconds } }
+}
 export function bindingKey(target, key) { return JSON.stringify([target.id, target.partId, key]) }
 export function slots(mode) {
   return mode === 'switch' ? ['home', 'end', 'forward', 'reverse'] : ['value']
@@ -48,6 +57,9 @@ const object = v => v && typeof v === 'object' && !Array.isArray(v)
 const str = x => typeof x === 'string' && !!x.trim()
 export function validateMotion(config, { allowLegacyCargo = false } = {}) {
   if (!object(config) || !Number.isFinite(config.delay) || config.delay < 0 || config.delay > maxDelay || !object(config.bindings)) throw Error('请检查直播延时和运行属性')
+  if (config.lineDelays !== undefined && (!object(config.lineDelays) ||
+    Object.entries(config.lineDelays).some(([id, delay]) => !str(id) || !Number.isFinite(delay) || delay < 0 || delay > maxDelay)))
+    throw Error('请检查线路延时')
   const readers = new Map()
   for (const [id,b] of Object.entries(config.bindings)) {
     let k

@@ -63,7 +63,7 @@ export function usePayloads({ scope, vehicleIds: ids, count, modelId, mount, des
     return kinds.includes('car') ? 'car' : kinds.includes('plc') ? 'plc' : ''
   })
   const packets = computed(() => slots.value.map((slot, i) => computed(() => slot.value &&
-    makePacket(vehicleIds.value[i], slot.value.def.fields, slot.value.config, reader?.() || read))))
+    makePacket(vehicleIds.value[i], slot.value.def.fields, slot.value.config, reader?.(vehicleIds.value[i]) || read))))
   function status(i) {
     if (failures.value[i]) return failures.value[i]
     if (!slots.value[i].value && getPayloadDef(choices.value[i])) return ''

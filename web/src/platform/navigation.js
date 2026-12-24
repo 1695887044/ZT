@@ -13,9 +13,15 @@ const defaultPage = pages.find(page => page.key === 'monitor')
 export function resolveRoute(hash) {
   const [key, query] = hash.replace(/^#\/?/, '').split('?')
   const legacySingle = key === 'singleline'
+  if (key === 'designs') return { page: pages.find(p => p.key === 'projects'), hash: '#/projects?tab=designs' }
   const page = pages.find(p => p.key === (legacySingle ? 'demo' : key)) || defaultPage
   const single = page.key === 'demo' && (legacySingle || new URLSearchParams(query).get('scene') === 'single')
-  if (page.key === 'demo' && new URLSearchParams(query).get('scene') === 'factory') return { page, hash: '#/demo?scene=factory' }
+  const params = new URLSearchParams(query)
+  const queryProject = params.get('project')
+  if (page.key === 'projects' && params.get('tab') === 'designs') return { page, hash: '#/projects?tab=designs' }
+  if (['projects', 'plc'].includes(page.key) && (queryProject === 'legacy' || /^[a-f0-9]{32}$/.test(queryProject)))
+    return { page, hash: '#/' + page.key + '?project=' + queryProject }
+  if (page.key === 'demo' && params.get('scene') === 'factory') return { page, hash: '#/demo?scene=factory' }
   return { page, hash: single ? '#/demo?scene=single' : '#/' + page.key }
 }
 

@@ -1,14 +1,16 @@
 <template>
   <div class="demo-page" :class="{ 'map-work': drawing, 'config-work': configuring || surveying || mapBinding }" :data-mode="mode" :data-page="props.page">
     <div class="card">
-      <DesignBar v-if="!isDemoSurface && !canvasFocus && !surveying" :hide-speed="section !== 'simulation'" />
+      <DesignBar v-if="!isDemoSurface && !canvasFocus && !surveying && !(configuring && !planScopeIsPlan)" :hide-speed="!showSimSpeed" :context-badge="designContextBadge" :delay-value="delayToolbarValue"
+        :delay-lines="motionSource === 'live' ? editLines : []" :delay-line="delayLine?.id" @select-line="delayLineId = $event"
+        @change-delay="motionEngine.setDelay($event, delayLine?.id)" />
       <SurveyView v-if="surveying && mapEditor" :key="current?.id || 'draft'" :editor="mapEditor" @back="emit('navigate','mapeditor')" @mapbind="emit('navigate','mapbind')" />
       <MapBindingView v-if="mapBinding && mapEditor" :editor="mapEditor" @navigate="emit('navigate', $event)" />
-      <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets"
+      <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets" @scope-change="planScopeIsPlan = $event"
         :cars="markCars" :plugins="plugins" :builtin-payloads="builtinPayloads"
         @motion="motionDialog = true" @back="emit('navigate','mapeditor')" />
       <div v-if="isDemoSurface || section === 'simulation'" class="card-head">
-        <span class="badge muted">{{ motionSource ? motionTitle : isDemoSurface ? '3D 演示 · 双车闭环' : mode === 'edit' ? '地图编辑 · 端口吸附拼接' : mode === 'preview' ? '3D 静态预览 · 不启动行车' : '线路试运行' }}</span>
+        <span class="badge" :class="motionSource === 'live' ? 'warn' : 'muted'">{{ motionSource ? motionTitle : isDemoSurface ? '3D 演示 · 双车闭环' : mode === 'edit' ? '地图编辑 · 端口吸附拼接' : mode === 'preview' ? '3D 静态预览 · 不启动行车' : '线路试运行' }}</span>
         <span class="hint demo-head-hint">{{ motionSource ? '只读显示 · 不向设备下发指令' : isDemoSurface ? '车辆运动为仿真，信息牌可只读显示 PLC 变量，不向真实设备下发指令' : mode === 'edit' ? '从空白放置首件轨道，再在端口接入切轨、弯轨；也可主动加载示例闭环。' : mode === 'preview' ? '预览整张地图的所有线路，可旋转和缩放查看。' : '按当前地图仿真行车，信息牌可只读显示 PLC 变量，不向真实设备下发指令' }}</span>
         <div class="demo-actions">
           <div v-if="!isDemoSurface" class="demo-mode" role="group" aria-label="演示模式">
@@ -56,7 +58,7 @@
             @cad-preview="emit('navigate', 'simulation')"
           />
 
-          <MotionPanel v-if="motionSource" :key="motionSource" :source="motionSource" :delay="motion?.delay ?? 0" :engine="motionEngine" />
+          <MotionPanel v-if="motionSource" :key="motionSource" :source="motionSource" :delay="delayToolbarValue" :line="delayLine" :engine="motionEngine" />
           <div class="demo-stage" v-show="mode !== 'edit' || (sceneFailed && section === 'simulation')" :class="{ 'fleet-run': mode === 'run' && showLines && !motionSource }" :data-run-source="motionSource || runSource">
             <div ref="host" class="demo-canvas"></div>
             <RfidLabels v-if="mode === 'preview' && previewRfids.length && showRfidIds" ref="rfidLabels" @select="editPreviewRfid" />
@@ -70,7 +72,7 @@
                   <span class="demo-overlay-note" data-live-time>最后有效反馈 {{ lastFeedbackTime }}</span>
                 </template>
                 <span v-else class="demo-status-chip">{{ motionTitle }}</span>
-                <span class="demo-overlay-note" data-display-delay>画面延时 {{ motion?.delay ?? 0 }} 秒</span>
+                <span v-if="delayToolbarValue !== null" class="demo-overlay-note" data-display-delay>{{ delayLine?.name || '案例' }}延时 {{ delayToolbarValue }} 秒</span>
               </template>
               <template v-else-if="mode === 'preview'">
                 <strong class="demo-preview-title">3D 静态预览</strong>
@@ -191,6 +193,7 @@ import { drawingPreview } from '../twin/editorSession.js'
 import DesignBar from '../twin/DesignBar.vue'
 import PlanConfig from '../twin/PlanConfig.vue'
 import { current, speed, payloads, motion, equipment } from '../twin/editorSession.js'
+import { lineDelay } from '../motion/registry.js'
 import MotionDialog from '../motion/MotionDialog.vue'
 import MotionPanel from '../motion/MotionPanel.vue'
 import { useMotion } from '../motion/useMotion.js'
@@ -251,7 +254,7 @@ const SWITCH_PLAN = [
   { mark: 'r2In', dirFor: [1, 0] }
 ]
 
-const emit = defineEmits(['navigate', 'canvas-state'])
+const emit = defineEmits(['navigate', 'canvas-state', 'motion-source-change'])
 const props = defineProps({
   section: { type: String, default: 'mapeditor' },
   page: { type: String, default: 'editor' },
@@ -264,6 +267,8 @@ const mapBinding = computed(() => !isDemoSurface.value && props.section === 'map
 const SurveyView = defineAsyncComponent(() => import('./SurveyView.vue'))
 const MapBindingView = defineAsyncComponent(() => import('./MapBindingView.vue'))
 const configuring = computed(() => !isDemoSurface.value && ['vehicles','signs','marks'].includes(props.section))
+const planScopeIsPlan = ref(true)
+watch(() => props.section, () => { planScopeIsPlan.value = true })
 const canvasFocus = ref(false)
 function onCanvasState(value) {
   canvasFocus.value = value.focus
@@ -284,9 +289,26 @@ const runSource = ref('builtin')
 const motionDialog = ref(false)
 const motionSource = ref('')
 const motionTitle = computed(()=>({live:'现场直播',manual:'手动调试',case:'案例回放 · 模拟数据'})[motionSource.value])
-function motionReader() {
+const showSimSpeed = computed(() => !isDemoSurface.value && !motionSource.value && props.section === 'simulation' && mode.value === 'run')
+const delayLineId = ref('')
+const delayLine = computed(() => motionSource.value === 'live'
+  ? editLines.value.find(line => line.id === delayLineId.value) || editLines.value[0] : null)
+const delayToolbarValue = computed(() => delayLine.value ? lineDelay(motion.value, delayLine.value.id)
+  : motionSource.value === 'case' ? motion.value?.delay ?? 0 : null)
+const designContextBadge = computed(() => {
+  if (motionSource.value === 'live') return '现场反馈 · 延时随方案保存'
+  if (motionSource.value === 'case') return '案例回放 · 模拟数据'
+  if (motionSource.value === 'manual') return '本机手动调试 · 仅前端仿真'
+  return props.section === 'simulation' ? '本机前端仿真' : ''
+})
+watch(motionSource, value => emit('motion-source-change', !isDemoSurface.value && value === 'live'), { flush: 'sync', immediate: true })
+function motionReader(vehicleId) {
   if (motionSource.value==='case') return () => ({status:'回放不读取现场点位'})
-  if (motionSource.value==='live') return motionEngine.readAt
+  if (motionSource.value==='live') {
+    if (!vehicleId) return motionEngine.readAt
+    const lineId = motionEngine.targets.value.find(target => target.vehicle === vehicleId)?.lineId
+    return point => motionEngine.readAt(point, lineId)
+  }
 }
 const runNotice = ref(null)
 const paletteChoice = ref('straight')

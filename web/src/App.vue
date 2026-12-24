@@ -79,6 +79,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="workspace.icon" /></svg>
             {{ store.wsConnected ? '在线 ' + onlineCount + ' / ' + store.devices.length : '链路连接中' }}
           </span>
+          <span v-else-if="workspace.id === 'twin' && liveMotionActive" class="workspace-status live-label" title="读取当前项目后台采集的实时反馈，只读显示，不向设备下发指令">现场直播 · 只读</span>
           <span v-else-if="workspace.id === 'twin'" class="workspace-status simulation-label" title="仿真只在浏览器内运行，不向真实设备下发指令">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="workspace.icon" /></svg>
             本地仿真
@@ -98,8 +99,8 @@
             <component :is="currentComponent" :key="pageKey" v-bind="active === 'debug' ? { source: debugSource } : {}" @navigate="navigate" />
           </KeepAlive>
           <component v-else-if="currentMeta.plan" :is="views.get('mapeditor')" :key="'plan:' + editingId"
-            :section="active" @navigate="navigate" @canvas-state="canvasState = $event" />
-          <component v-else :is="currentComponent" :key="pageKey" @navigate="navigate" />
+            :section="active" @navigate="navigate" @canvas-state="canvasState = $event" @motion-source-change="liveMotionActive = $event" />
+          <component v-else :is="currentComponent" :key="pageKey" v-bind="active === 'projects' ? { initialTab: projectsInitialTab } : {}" @navigate="navigate" />
         </div>
       </main>
     </div>
@@ -112,7 +113,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import ProjectBar from './platform/ProjectBar.vue'
 import SidebarNav from './platform/SidebarNav.vue'
-import { editingId, isRunning, running } from './platform/projects.js'
+import { editingId, scopedProjectId, pageProjectId, isPageRunning, running } from './platform/projects.js'
 import { fmtDuration, post } from './api.js'
 import { store, showToast } from './store.js'
 import { startCollectorSession } from './collector/session.js'
@@ -179,6 +180,8 @@ const views = new Map(pages.map(page => [page.key, defineAsyncComponent(page.loa
 // 只在本标签页恢复最近查看的演示场景。切换侧栏分组不改变路由。
 const demoHash = ref(initialDestinations().twin)
 const currentMeta = shallowRef()
+const liveMotionActive = ref(false)
+const projectsInitialTab = ref('projects')
 const debugSource = shallowRef(null)
 watch(() => running.value?.run, () => { debugSource.value = null }, { flush: 'sync' })
 const active = computed(() => currentMeta.value.key)
@@ -186,7 +189,8 @@ const currentComponent = computed(() => views.get(active.value))
 const workspace = computed(() => currentMeta.value.workspace)
 const isCollector = computed(() => workspace.value.id === 'collector')
 const pageKey = computed(() => {
-  if (['protocol', 'plc', 'demo'].includes(active.value)) return active.value + ':' + editingId.value
+  if (active.value === 'plc') return 'plc:' + pageProjectId.value
+  if (['protocol', 'demo'].includes(active.value)) return active.value + ':' + editingId.value
   return isCollector.value ? active.value + ':' + (running.value?.projectId || 'legacy') : active.value
 })
 const popoutLabel = computed(() => '在新标签页打开' + (isCollector.value ? '3D 演示' : '设备监控'))
@@ -198,6 +202,10 @@ function syncRoute() {
   if (page.key !== 'debug') debugSource.value = null
   if (location.hash !== hash) history.replaceState(null, '', hash)
   if (page.key === 'demo') demoHash.value = hash
+  const params = new URLSearchParams(hash.split('?')[1])
+  scopedProjectId.value = page.key === 'plc' ? params.get('project') || '' : ''
+  if (page.key !== 'simulation') liveMotionActive.value = false
+  projectsInitialTab.value = params.get('tab') === 'designs' ? 'designs' : 'projects'
   currentMeta.value = page
   document.title = page.label + ' · ' + page.workspace.label + ' · RGV Platform'
 }
@@ -205,11 +213,12 @@ function syncRoute() {
 function navigate(key, source) {
   closeDrawer()
   if (key === 'debug' && active.value === 'history') debugSource.value = source || null
-  if (key !== active.value && views.has(key)) location.hash = key === 'demo' ? demoHash.value : '#/' + key
+  if (key === 'plc' || key === 'projects') location.hash = '#/' + key
+  else if (key !== active.value && views.has(key)) location.hash = key === 'demo' ? demoHash.value : '#/' + key
 }
 
 syncRoute()
-const subscription = computed(() => isCollector.value || active.value === 'service' || active.value === 'plc' && isRunning.value
+const subscription = computed(() => isCollector.value || active.value === 'service' || active.value === 'plc' && isPageRunning.value
   ? running.value?.projectId || '' : '')
 watch(subscription, (id, previous, onCleanup) => {
   if (id) onCleanup(startCollectorSession(id))

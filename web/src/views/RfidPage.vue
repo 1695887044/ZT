@@ -3,7 +3,6 @@
     :project="running?.name" platform @toggle-mode="demo = !demo" @survey="openSurvey" />
   <div v-else class="card waiting">{{ collectionError || '正在获取后台采集项目…' }}
     <button class="btn" @click="demo = true">本地模拟</button>
-    <button class="btn" @click="openSurvey()">巡线建图</button>
   </div>
 </template>
 

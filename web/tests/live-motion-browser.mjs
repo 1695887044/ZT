@@ -37,8 +37,17 @@ function mockCollector() {
 export async function checkMotion({ send, show, evaluate, click, shot, check, origin, viewport }) {
   await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+mockCollector.toString()+')()'})
   await send('Page.navigate',{url:origin+'/#/mapeditor'})
-  await show('!!document.querySelector("[data-lines-example]")')
+  const files = async () => {
+    await show('!!document.querySelector("[data-show-files]")')
+    if (!await evaluate('!!document.querySelector("[data-lines-example]")')) await click('[data-show-files]')
+  }
+  const simulation = async () => {
+    await evaluate('location.hash="#/simulation"')
+    await show('!!document.querySelector("[data-live-motion]")')
+  }
+  await files()
   await click('[data-lines-example]')
+  await simulation()
   await evaluate('window.el=s=>document.querySelector(s);window.change=(s,v)=>{const x=el(s);x.value=v;x.dispatchEvent(new Event(x.tagName==="SELECT"?"change":"input",{bubbles:true}))};window.btn=t=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===t).click()')
   const input=async(s,v)=>{await evaluate('change('+JSON.stringify(s)+','+JSON.stringify(v)+')');await wait(60)}
   const target=s=>input('[data-motion-target]',s)
@@ -57,7 +66,7 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   check('无绑定不点亮直播，不沿用手动值',await evaluate('!el("[data-live-status].ok") && !el("[data-feedback]")'))
   await click('[data-manual-motion]')
   check('返回手动保留选车',await evaluate('el("[data-test-target]").value==="vehicle:RGV-02"'))
-  await evaluate('btn("编辑地图")')
+  await evaluate('btn("3D 预览")')
   await click('[data-open-motion]')
   await show('el("[data-motion-target]")?.options.length>20')
   await target('vehicle:RGV-02');await drive('rfid');await point('value',0,0)
@@ -88,18 +97,18 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   await input('[data-test-target]','module:m19');await input('[data-manual=position] input',65);await panel('手动 65%')
   await shot('manual');check('手动读卡与横移',true)
   await evaluate('btn("试运行当前拼装")');await show('el("[data-running-lines]")?.dataset.runningLines==="2"')
-  await evaluate('btn("编辑地图")');await show('!el("[data-motion-panel]")')
+  await evaluate('btn("3D 预览")');await show('!el("[data-motion-panel]")')
   await evaluate('btn("存为方案")');await show('!!el("dialog select")');await input('dialog select','')
   await input('dialog label:nth-child(2) input','数据测试');await input('dialog label:nth-child(3) input','运行绑定')
   await evaluate('el("dialog form").requestSubmit()');await show('el(".design-bar strong")?.innerText==="运行绑定"')
   const get=url=>fetch(origin+'/api/twin/'+url).then(r=>r.json())
   const project=(await get('projects')).find(p=>p.name==='数据测试')
   const saved=(await get('designs/'+project.designs[0].id)).document.motion
-  check('方案回读保留三项独立绑定和延时',saved.delay===.5 && Object.keys(saved.bindings).length===3)
+  check('方案回读保留三项独立绑定和延时',Object.values(saved.lineDelays).includes(.5) && Object.keys(saved.bindings).length===3)
   await click('[data-live-motion]');await panel('本项目未在采集')
   check('未采集的另一个项目不会使用同名数据',await evaluate('!el("[data-feedback]")'))
   await shot('inactive')
-  await evaluate('btn("编辑地图")');await click('[data-motion-example]');await click('[data-manual-motion]')
+  await evaluate('btn("返回地图")');await files();await click('[data-motion-example]');await simulation();await click('[data-manual-motion]')
   await show('document.querySelectorAll(".tags button").length===7')
   // 仅最后的手动读卡使用测试时钟，给软件 WebGL 留出渲染中间位置的时间。
   // 前面的只读采集、停推过期与断线检查始终使用真实时钟。

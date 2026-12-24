@@ -3,7 +3,7 @@
     <div class="edit-project">
       <label for="editing-project">编辑项目</label>
       <div class="picker">
-        <a href="#/projects" class="manage" aria-label="项目管理" title="项目管理">
+        <a href="#/projects" class="manage" aria-label="项目与方案管理" title="项目与方案管理">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z M3 10h18"/></svg>
         </a>
         <select id="editing-project" :title="editingName" aria-label="编辑项目" :value="editingId" :disabled="switching" @focus="refreshDirectory" @change="choose">
@@ -19,10 +19,10 @@
       </select>
     </div>
     <slot />
-    <a href="#/plc" class="collection" :class="{ error: collectionError || running?.error }"
-      :title="collectionTitle" :aria-label="collectionTitle">
+    <a :href="collectionHref" class="collection" :class="{ error: collectionError || running?.error }"
+      data-open-collection :title="collectionTitle" :aria-label="collectionTitle">
       <span class="status-dot" :class="{on: running && !collectionError && !running.error}"></span>
-      <span>后台采集</span><b>{{ collectionError || running?.name || '查询中…' }}</b>
+      <span>后台采集</span><b data-collection-name>{{ collectionError || running?.name || '查询中…' }}</b>
       <small v-if="running && !collectionError">{{ running.error ? 'PLC 异常' : running.enabled ? 'PLC 已启用' : 'PLC 关闭' }}</small>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
     </a>
@@ -31,7 +31,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount } from 'vue'
 import { plcDrafts, guardPlcDrafts } from '../plcDrafts.js'
-import { editingId, editingName, directory, running, collectionError, switching, selectProject, refreshDirectory, refreshCollection } from './projects.js'
+import { editingId, editingName, directory, running, collectionError, switching, collectionProjectId, selectProject, refreshDirectory, refreshCollection } from './projects.js'
 const draftProjects = computed(() => Array.from(plcDrafts.keys(), id => ({
   id, name: id === 'legacy' ? '原有配置' : directory.value.find(p => p.id === id)?.name || id
 })))
@@ -40,14 +40,16 @@ function openDraft(event) {
   event.target.value = ''
   if (project && selectProject(project)) location.hash = '#/plc'
 }
+const collectionHref = computed(() => running.value && !collectionError.value ? '#/plc?project=' + encodeURIComponent(collectionProjectId.value) : undefined)
 const collectionTitle = computed(() => {
   const status = running.value
   if (collectionError.value || !status) return collectionError.value || '正在查询后台采集项目'
   const plc = status.error ? 'PLC 异常' : status.enabled ? 'PLC 已启用' : 'PLC 关闭'
-  return '后台采集 · ' + status.name + ' · ' + plc + ' · 打开通讯配置'
+  return '后台采集 · ' + status.name + ' · ' + plc + ' · 打开该项目的通讯配置（不改变编辑项目）'
 })
 function choose(event) {
   if (!selectProject(event.target.value)) event.target.value = editingId.value
+  else if (location.hash.startsWith('#/plc?')) location.hash = '#/plc'
 }
 let timer
 function refresh() { refreshDirectory(); refreshCollection() }
