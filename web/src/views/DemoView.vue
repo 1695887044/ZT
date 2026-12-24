@@ -6,7 +6,7 @@
         @change-delay="motionEngine.setDelay($event)" />
       <SurveyView v-if="surveying && mapEditor" :key="current?.id || 'draft'" :editor="mapEditor" @back="emit('navigate','mapeditor')" @mapbind="emit('navigate','mapbind')" />
       <MapBindingView v-if="mapBinding && mapEditor" :editor="mapEditor" @navigate="emit('navigate', $event)" />
-      <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets" @scope-change="planScopeIsPlan = $event"
+      <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets" :motion-targets="motionEngine.targets.value" @scope-change="planScopeIsPlan = $event"
         :cars="markCars" :plugins="plugins" :builtin-payloads="builtinPayloads"
         @motion="motionDialog = true" @back="emit('navigate','mapeditor')" />
       <div v-if="isDemoSurface || section === 'simulation'" class="card-head">
@@ -188,6 +188,8 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
 import MapEditor2D from '../components/map-editor/MapEditor2D.vue'
+import { deviceTargets } from '../twin/planSignSession.js'
+import { equipmentPropertyTargets, propertySigns } from '../twin/propertyModels.js'
 import { drawingPreview } from '../twin/editorSession.js'
 import DesignBar from '../twin/DesignBar.vue'
 import PlanConfig from '../twin/PlanConfig.vue'
@@ -330,11 +332,11 @@ const showRfidIds = ref(true)
 const targets = computed(() => {
   const map=isDemoSurface.value ? signTargets(builtinMap,['RGV-01','RGV-02']) : signTargets(editMap.value,undefined,editLines.value)
   const list=[...map,...mountedTargets(plugins,equipment.value)]
-  return isDemoSurface.value ? list : withDormant(list,retainedMounts(editSigns.value.boards,editLines.value))
+  return isDemoSurface.value ? list : propertySigns(withDormant(list,retainedMounts(editSigns.value.boards,editLines.value)),motion.value)
 })
 let readings=new Map()
 function resolveSign(target) {
-  const feedback=motionSource.value && readings.get(target.owner || target.key)
+  const feedback=motionSource.value ? readings.get(target.owner || target.key) : target.initial
   if (target.station) {
     const group=stationGroup?.children.find(g=>g.userData.stationKey===target.key)
     return {group,values:{state:'已设置',host:target.station,value:target.offset}}
@@ -342,18 +344,20 @@ function resolveSign(target) {
   if (target.payloadId) {
     const car=cars.find(c=>c.vehicleId===target.vehicleId)
     if (!car?.veh.group.visible || mode.value!=='run') return
-    const data=motionSource.value ? readings.get('payload:'+target.vehicleId) : {cargo:car.carrying}
+    const data=motionSource.value ? readings.get('payload:'+target.vehicleId) : {...target.initial,cargo:car.carrying}
     return payloadSign(target,car.payload,data)
   }
   if (target.parent) {
     const owner = moduleRuntimes.get(target.parent)
     const group=owner?.markerGroups?.get(target.key)
-    return { group,point:group && attachmentCenter(group),values:markerValues(target,feedback,owner?.instance.name) }
+    return { group,point:group && attachmentCenter(group),values:{...feedback,...markerValues(target,feedback,owner?.instance.name)} }
   }
   if (target.moving) {
     const car = cars.find(c => c.vehicleId === target.id)
     if (!car || mode.value !== 'run' || !car.veh.group.visible) return null
-    return { group: car.veh.group, values: { ...feedback, state: motionSource.value ? car.feedback || '等待定位' : paused.value ? '暂停' : carState(car), zone: carZone(car),
+    return { group: car.veh.group, values: { routePositionMm:motionSource.value ? null : car.s, speedMmPerSec:motionSource.value ? null : (paused.value ? 0 : car.simSpeed ?? 0),
+      deviceState:motionSource.value ? null : paused.value ? '暂停' : carState(car),
+      ...feedback, state: motionSource.value ? car.feedback || '等待定位' : paused.value ? '暂停' : carState(car), zone: carZone(car),
       load: motionSource.value ? (car.payload?.cargoRead ?? null) : Number(car.carrying), progress: Math.round(100 * car.s / car.route.length) } }
   }
   const runtime = moduleRuntimes.get(target.owner ? target.owner.slice(7) : target.id)
@@ -500,7 +504,7 @@ const payloadByVehicle = computed(() => Object.fromEntries(plugins.vehicleIds.ma
   const choice = payloadChoice.value[i]
   return [id, plugins.find(choice, i) ?? choice]
 })))
-const motionEngine = useMotion({plans:linePlans,config:motion,payload:payloadByVehicle,signs:editSigns,source:motionSource})
+const motionEngine = useMotion({plans:linePlans,config:motion,payload:payloadByVehicle,signs:editSigns,source:motionSource,equipmentTargets:computed(()=>equipmentPropertyTargets(deviceTargets.value))})
 const { live } = motionEngine
 const feedbackClock = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
 const lastFeedbackTime = computed(()=>live.value.updatedAt==null ? '—' : feedbackClock.format(live.value.updatedAt))
@@ -1991,7 +1995,12 @@ function animate() {
   // 仿真时钟与直播时钟独立。
   if (mode.value === 'run' && !paused.value && !motionSource.value) {
     for (const fleet of fleets) {
+      for (const car of fleet.cars) car.previousS=car.s
       advanceLineTraffic(fleet, dt, speed.value)
+      for (const car of fleet.cars) {
+        const distance = fleet.route.rack ? car.s-car.previousS : car.travelled
+        car.simSpeed = dt>0 ? Math.round(1000*distance/dt)/1000 : 0
+      }
       displayFleet(fleet)
     }
     for (const car of cars) {

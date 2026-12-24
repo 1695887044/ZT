@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 
 namespace RgvCollector.Api;
@@ -8,7 +9,9 @@ public static class TwinProjects
 {
     public record ProjectInput(string? Name, string? Code, string? Customer, string? Site, string? Note,
         long Revision, DesignInput[]? Designs);
-    public record DesignInput(string? Name, long Revision, JsonElement Document);
+    public record PropertyUpdate(string Id, long Revision);
+    public record DesignInput(string? Name, long Revision, JsonElement Document,
+        long? ProjectRevision = null, PropertyUpdate[]? PropertyUpdates = null);
     private record SavedDesign(string Id, string Name, string ProjectId, long Revision);
     private sealed class InvalidDesign(string message) : Exception(message);
     private sealed class Conflict : Exception;
@@ -135,7 +138,7 @@ public static class TwinProjects
             return Rows<object>("SELECT id,name,code,customer,site,note,revision,updated FROM projects WHERE @p0='' OR id=@p0 ORDER BY updated DESC,name",
                 r => new { id = r.GetString(0), name = r.GetString(1), code = r.GetString(2), customer = r.GetString(3),
                     site = r.GetString(4), note = r.GetString(5), revision = r.GetInt64(6), updated = r.GetInt64(7),
-                    designs = designs[r.GetString(0)].ToArray() }, id ?? "");
+                    propertySync = true, designs = designs[r.GetString(0)].ToArray() }, id ?? "");
         }
         public object SaveProject(string? id, ProjectInput input)
         {
@@ -177,6 +180,26 @@ public static class TwinProjects
         private string Parent(string id) => Rows("SELECT project FROM designs WHERE id=@p0", r => r.GetString(0), id)
             .SingleOrDefault() ?? throw new Missing();
         private void Touch(string project) => Change("UPDATE projects SET revision=revision+1,updated=@p0 WHERE id=@p1", now,project);
+        private static JsonElement SyncModels(string saved, JsonElement document)
+        {
+            var sibling = JsonNode.Parse(saved)!.AsObject();
+            var motion = sibling["motion"] ??= new JsonObject { ["delay"] = 0, ["bindings"] = new JsonObject() };
+            if (motion is not JsonObject) throw new InvalidDesign("关联方案运行属性无效。");
+            var definitions = motion["properties"] ??= new JsonObject { ["version"] = 1, ["instances"] = new JsonArray() };
+            if (definitions is not JsonObject data || data["instances"] is not JsonArray instances)
+                throw new InvalidDesign("关联方案实例属性无效。");
+            JsonArray models = new();
+            if (document.TryGetProperty("motion", out var source) && source.ValueKind == JsonValueKind.Object &&
+                source.TryGetProperty("properties", out var props))
+            {
+                if (props.ValueKind != JsonValueKind.Object || !props.TryGetProperty("models", out var rows) ||
+                    rows.ValueKind != JsonValueKind.Array) throw new InvalidDesign("项目属性定义无效。");
+                models = JsonNode.Parse(rows.GetRawText())!.AsArray();
+            }
+            data["models"] = models;
+            if (models.Count == 0 && instances.Count == 0) motion.AsObject().Remove("properties");
+            return JsonSerializer.SerializeToElement(sibling);
+        }
         public SavedDesign SaveDesign(string? parent, string? id, DesignInput? input)
         {
             if (input == null) throw new InvalidDesign("缺少方案。");
@@ -190,6 +213,23 @@ public static class TwinProjects
                 !doc.TryGetProperty("speed", out var speed) || speed.ValueKind != JsonValueKind.Number || !speed.TryGetDouble(out var value) || value is < 1 or > 10000)
                 throw new InvalidDesign("方案需要有效的线路、地图、负载配置与仿真速度。");
             var project = parent ?? Parent(id!);
+            // 只同步型号定义，兄弟方案的几何、实例字段和点位均从自身旧版本读取。
+            if (input.ProjectRevision is long expected)
+            {
+                var actual = Rows("SELECT revision FROM projects WHERE id=@p0", r => r.GetInt64(0), project).SingleOrDefault();
+                if (actual != expected) throw new Conflict();
+                foreach (var update in input.PropertyUpdates ?? [])
+                {
+                    if (update.Id == id || Parent(update.Id) != project)
+                        throw new InvalidDesign("同型号属性同步对象无效。");
+                    var row = Rows("""
+                        SELECT d.name,v.document FROM designs d JOIN versions v ON d.id=v.design AND d.revision=v.revision
+                        WHERE d.id=@p0 AND d.revision=@p1
+                        """, r => new { Name=r.GetString(0), Document=r.GetString(1) }, update.Id, update.Revision)
+                        .SingleOrDefault() ?? throw new Conflict();
+                    SaveDesign(null, update.Id, new DesignInput(row.Name, update.Revision, SyncModels(row.Document, doc)));
+                }
+            }
             Touch(project);
             long revision = 1;
             if (id == null)

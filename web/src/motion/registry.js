@@ -1,3 +1,4 @@
+import { readProperties, extendTarget, acceptsPropertyTarget } from '../twin/propertyModels.js'
 import { LineProperties } from '../twin/properties.js'
 import { isCasePoint } from './caseReplay.js'
 import { HOIST_FIELDS } from '../components/track-models/hoistSettings.js'
@@ -28,7 +29,7 @@ export const motionRegistry = {
   'payload-three-axis': [...['x','y','z'].map(key => axis(key, key.toUpperCase() + ' 轴位置')), materialField],
   'payload-lift-dual-belt': [axis('lift', '顶升高度'), field('belt', '皮带方向（负 / 零 / 正）', 'number'), materialField]
 }
-export const driverNames = { rfid: '卡号定位', axis: '连续位置 / 开关量', flag: '开关量', number: '数值', anchor: '地图定位', plugin: '插件变量' }
+export const driverNames = { text:'文本', rfid: '卡号定位', axis: '连续位置 / 开关量', flag: '开关量', number: '数值', anchor: '地图定位', plugin: '插件变量' }
 export function motionFields(id, pluginFields) {
   if (pluginFields) {
     // 物料反馈独立于插件的动作输入，不把夹爪闭合等同于有料。
@@ -52,6 +53,13 @@ export function validateMotion(config, { allowLegacyCargo = false } = {}) {
   if (config.lineDelays !== undefined && (!object(config.lineDelays) ||
     Object.entries(config.lineDelays).some(([id, delay]) => !str(id) || !Number.isFinite(delay) || delay < 0 || delay > maxDelay)))
     throw Error('请检查线路延时')
+  if (config.properties !== undefined) {
+    const properties = readProperties(config.properties, part => {
+      if (/^plugin:|^equipment-/.test(part)) return []
+      return motionFields(part)
+    })
+    config = { ...config, properties }
+  }
   const readers = new Map()
   for (const [id,b] of Object.entries(config.bindings)) {
     let k
@@ -59,11 +67,13 @@ export function validateMotion(config, { allowLegacyCargo = false } = {}) {
     if (!Array.isArray(k) || k.length !== 3 || !k.every(str)) throw Error('无效的运行属性标识')
     const [target, part, key] = k
     const plugin = /^plugin:[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(part)
-    const fields = plugin ? [materialField] : motionFields(part)
+    const original = plugin ? [materialField] : part.startsWith('equipment-') ? [] : motionFields(part)
+    const {fields} = extendTarget(config,{id:target,partId:part,fields:original})
     const legacy = allowLegacyCargo && key === 'cargo' && part.startsWith('rgv-') && /^vehicle:\S/.test(target)
     const def = legacy ? materialField : fields.find(f => f.key === key)
     if (!legacy && (plugin || part.startsWith('payload-')) && !/^payload:\S/.test(target)) throw Error('负载属性必须绑定至负载实例')
-    if (!def || !object(b) || !object(b.points) || !(def.driver === 'axis' ? ['axis','switch'] : ['flag','number','rfid'].includes(def.driver) ? [def.driver] : []).includes(b.mode)) throw Error('部件与动画方式不匹配')
+    if (def?.iecType && !acceptsPropertyTarget(target,part)) throw Error('设备属性归属无效')
+    if (!def || !object(b) || !object(b.points) || !(def.driver === 'axis' ? ['axis','switch'] : ['flag','number','rfid','text'].includes(def.driver) ? [def.driver] : []).includes(b.mode)) throw Error('部件与动画方式不匹配')
     if (b.mode === 'axis' && (!Number.isFinite(b.min) || !Number.isFinite(b.max) || b.min === b.max)) throw Error('起点和终点应为不同的数值')
     if (b.mode === 'switch' && ![b.outSec,b.backSec].every(x=>Number.isFinite(x) && x > 0 && x <= 3600)) throw Error('动作时间应大于 0 且不超过 3600 秒')
     const keys = Object.keys(b.points)

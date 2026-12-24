@@ -74,7 +74,7 @@ function apply(){
     if (editingId.value!==project) throw Error('项目已变更，请关闭后重新打开。')
     for(const t of props.targets) for(const f of t.fields){
       const b=draft.value.bindings[bindingKey(t,f.key)]
-      if (b) try { validateMotion({delay:0,bindings:{[bindingKey(t,f.key)]:b}}) }
+      if (b) try { validateMotion({delay:0,properties:draft.value.properties,bindings:{[bindingKey(t,f.key)]:b}}) }
       catch(e){selected.value=t.payload?'vehicle:'+t.payload:t.id;throw Error(t.label+' · '+f.label+' — '+e.message)}
     }
     emit('apply',JSON.parse(JSON.stringify(validateMotion(draft.value,{allowLegacyCargo:true}))))
@@ -103,7 +103,7 @@ function apply(){
         <p v-if="!group.target?.vehicle && legacyCargo && draft.bindings[legacyCargo]">旧版载货点位已暂停，原变量为 {{ draft.bindings[legacyCargo].points.value.variable }}。</p>
       <section v-for="f of group.fields" :key="f.id" class="motion-attr" :data-motion-field="f.key">
         <button v-if="f.key==='cargo' && draft.bindings[legacyCargo] && !draft.bindings[f.id]" type="button" class="btn small ghost" @click="moveCargo(f)">将旧版载货点位移到此负载</button>
-        <div class="attribute-title"><b>{{ f.label }} <small>{{ f.unit }}</small></b>
+        <div class="attribute-title"><b>{{ f.group ? f.group + " · " : "" }}{{ f.label }} <small>{{ f.unit }} {{ f.iecType }}</small></b>
           <select :aria-label="f.label+'驱动方式'" :value="draft.bindings[f.id]?.mode||''" @change="change(f,$event.target.value)">
             <option value="">不绑定</option>
             <template v-if="f.driver==='axis'"><option value="axis">连续位置</option><option value="switch">开关量</option></template>

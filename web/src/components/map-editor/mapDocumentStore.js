@@ -33,8 +33,8 @@ export function keepMapBindings(config, lines, targets) {
   const keys = new Set(targets.map(target => target.key))
   const cars = new Map(lines.flatMap(line => lineVehicles(line).map(car => [car.id, vehiclePart(car, line.plateId).id])))
   const entries = Object.entries(config.bindings)
-  const kept = entries.filter(([key]) => {
-    const [target, part] = JSON.parse(key)
+  function retain(target, part) {
+    if (target.startsWith('equipment:')) return true
     if (target.startsWith('payload:')) {
       const model = cars.get(target.slice(8))
       return model === 'rgv-dual' || (model === 'rgv-pin-rack' && part.startsWith('plugin:'))
@@ -42,9 +42,12 @@ export function keepMapBindings(config, lines, targets) {
     if (target.startsWith('vehicle:')) {
       return part === cars.get(target.slice(8))
     }
-    return keys.has(target)
-  })
-  return kept.length === entries.length ? config : { ...config, bindings: Object.fromEntries(kept) }
+    return keys.has(target) && targets.some(t=>t.key===target && t.partId===part)
+  }
+  const kept = entries.filter(([key]) => retain(...JSON.parse(key)))
+  const instances = config.properties?.instances.filter(i=>retain(i.id,i.partId))
+  if (kept.length===entries.length && instances?.length===config.properties?.instances.length) return config
+  return { ...config, bindings:Object.fromEntries(kept), ...(instances && { properties:{...config.properties,instances} }) }
 }
 
 export function resetEditMap() {

@@ -135,7 +135,7 @@ import ProjectDialog from '../twin/ProjectDialog.vue'
 import { ProjectProperties } from '../twin/properties.js'
 import { blankDesign, readFile } from '../twin/designDocument.js'
 import { current, dirty, selectedProject, saving, listProjects, projectsUrl, designUrl, downloadDesign, downloadProject,
-  canReplace, openDocument, closeDocument } from '../twin/editorSession.js'
+  saveProjectDesign, canReplace, openDocument, closeDocument } from '../twin/editorSession.js'
 
 const emit = defineEmits(['navigate'])
 const projects = shallowRef([]), search = ref(''), error = ref(''), pending = ref(false)
@@ -251,11 +251,12 @@ function submit() {
     } else {
       const { createAndOpen } = modal.value
       if (createAndOpen && !canReplace()) return
-      const saved = await post(projectsUrl + '/' + p.id + '/designs', form.value)
+      const { saved, document, warning } = await saveProjectDesign(p.id, form.value)
+      if (warning) window.alert(warning)
       if (mounted && createAndOpen) {
         // 用户已在发出创建请求前确认切换，等待期间编辑器处于卸载状态。
         closeDocument()
-        openDocument({ ...saved, projectName: p.name, version: saved.revision, document: form.value.document })
+        openDocument({ ...saved, projectName: p.name, version: saved.revision, document })
         emit('navigate', 'mapeditor')
         return
       }

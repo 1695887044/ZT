@@ -1024,6 +1024,7 @@ import { LineProperties } from '../../twin/properties.js'
 import LinePanel from './LinePanel.vue'
 import { planAlignment } from './straightAlignment.js'
 import { rackShuttleRoute, createLineExample } from '../track-models/lineRoutes.js'
+import { withPropertyDraft } from '../../twin/propertyModels.js'
 import { motionExample } from '../../motion/example.js'
 import { motion, payloads, dirty, createDrawingProject } from '../../twin/editorSession.js'
 import { pruneMapPayloads } from '../payloads/mountSettings.js'
@@ -1438,6 +1439,14 @@ function applyBodyMarks(next) {
 function snapshot(entry) {
   return { ...mapSnapshot(entry?.snapshot.deviceSigns?.keys), instances: props.modelValue }
 }
+function applyProperties(target, draft) {
+  const next = withPropertyDraft(motion.value, target, draft)
+  const removed = Object.keys(motion.value?.bindings || {}).filter(key => !next.bindings[key])
+  if (removed.length && !window.confirm('删除属性将同时移除本方案的 ' + removed.length + ' 个变量绑定，继续吗？')) return false
+  applyMotionSettings(next)
+  showNotice('属性已应用。保存方案后同步项目同型号属性。')
+  return true
+}
 function applyMotionSettings(value) {
   history.value = pushMapHistory(history.value, snapshot(), '修改运行属性')
   motion.value = value
@@ -1526,7 +1535,8 @@ function loadDocument(items, label, signs, lines = [newLine()], vehicleLinks) {
   if (!commitDocument(normalized, label, signs, lines, first)) return false
   editVehicleLinks.value = vehicleLinks
   // 整图替换时同名车和轨段可能已经换了设备，禁止沿用旧点表绑定。
-  motion.value = undefined
+  const models = motion.value?.properties?.models
+  motion.value = models?.length ? { delay:0, bindings:{}, properties:{version:1,models,instances:[]} } : undefined
   payloads.value = {}
   return true
 }
@@ -3214,7 +3224,7 @@ function loadMotionExample() {
   const { instances, lines } = motionExample()
   for (const line of lines) line.liveDelay = 2
   if (!loadDocument(instances, '加载 RFID 定位示例', emptySigns(), lines)) return
-  motion.value = { delay: 2, bindings: {} }
+  motion.value = { ...motion.value, delay: 2, bindings: {} }
   ioOpen.value = false
   nextTick(fitView)
   showNotice('已装入 11 张定位卡。打开手动调试，依次点卡即可查看 2 秒延时动画。可撤销。')
@@ -3869,7 +3879,7 @@ function applySurveyBindings(plan) {
   showNotice('已写入 ' + plan.added + ' 个 RFID 点位，沿用 ' + plan.reused + ' 个原有位置。可撤销，保存方案后生效。')
   return true
 }
-defineExpose({ appendSurvey, applySurveyBindings, applyMotionSettings, showError, showNotice, editRfid, applyBodyMarks, saveVehicles, saveVehicleLinks, undo, redo, notice, recordPayloadChange })
+defineExpose({ appendSurvey, applySurveyBindings, applyProperties, applyMotionSettings, showError, showNotice, editRfid, applyBodyMarks, saveVehicles, saveVehicleLinks, undo, redo, notice, recordPayloadChange })
 </script>
 
 <style scoped>

@@ -100,6 +100,7 @@ export function evaluate(b,history,t) {
   }
   if (b.mode==='switch') return endPositions(rows,t,b)
   const {left,right,point}=rows.value
+  if (b.mode==='text') return { value:String(left.value), status:String(left.value) }
   if (b.mode==='rfid') return { left,right, value:left.value }
   if (b.mode==='flag') {
     const value=bool(left.value,point)

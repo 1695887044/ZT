@@ -1,0 +1,35 @@
+{
+  "kind": "rgv-property-model",
+  "format": 1,
+  "partId": "rgv-dual",
+  "name": "双头 RGV · 车载监测",
+  "fields": [
+    {
+      "key": "battery",
+      "label": "电池电量",
+      "type": "REAL",
+      "unit": "%",
+      "group": "车载监测",
+      "initial": 85,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "distance",
+      "label": "避障距离",
+      "type": "LREAL",
+      "unit": "mm",
+      "group": "车载监测",
+      "initial": 1250,
+      "min": 0
+    },
+    {
+      "key": "signal",
+      "label": "无线信号强度",
+      "type": "INT",
+      "unit": "dBm",
+      "group": "车载监测",
+      "initial": -62
+    }
+  ]
+}

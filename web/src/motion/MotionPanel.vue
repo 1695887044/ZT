@@ -62,8 +62,12 @@ function input(owner,f,v){ values.value[f.id]=v;manual(owner,f,v) }
             </template>
           </template>
           <label v-else-if="f.driver==='axis'">{{f.label}} · {{Math.round((values[f.id]??0)*100)}}%<input type="range" min="0" max="100" :value="(values[f.id]??0)*100" @input="input(group.target,f,$event.target.valueAsNumber/100)"></label>
+          <label v-else-if="f.iecType && f.driver!=='flag'">{{f.label}} {{f.unit}}
+            <input :type="f.driver==='text'?'text':'number'" :step="['INT','DINT'].includes(f.type)?1:'any'" :min="f.min" :max="f.max" maxlength="255"
+              :value="values[f.id] ?? (f.custom ? f.initial : '')" @change="input(group.target,f,f.driver==='text'?$event.target.value:$event.target.valueAsNumber)">
+          </label>
           <label v-else-if="f.driver==='number'">{{f.label}}<select :value="values[f.id]??0" @change="input(group.target,f,+$event.target.value)"><option value="-1">反转</option><option value="0">停止</option><option value="1">正转</option></select></label>
-          <label v-else class="check"><input type="checkbox" :checked="values[f.id]===true" @change="input(group.target,f,$event.target.checked)"> {{ f.label }}</label>
+          <label v-else class="check"><input type="checkbox" :checked="(values[f.id] ?? f.initial)===true" @change="input(group.target,f,$event.target.checked)"> {{ f.label }}</label>
         </div>
       </section>
     </template>

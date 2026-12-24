@@ -6,8 +6,11 @@ import { checkOccupancy, locate, indexesFor, targetsFor } from './route.js'
 import { bindingKey, emptyMotion, maxDelay } from './registry.js'
 import { casePeriod, createCaseReplay, isSample } from './caseReplay.js'
 
-export function useMotion({plans, config, payload, signs, source}) {
-  const targets=computed(()=>targetsFor(plans.value,payload.value))
+import { extendTarget, validPropertyValue } from '../twin/propertyModels.js'
+
+export function useMotion({plans, config, payload, signs, source, equipmentTargets}) {
+  const targets=computed(()=>[...targetsFor(plans.value,payload.value),...(equipmentTargets?.value || [])]
+    .map(t=>extendTarget(config.value,t)))
   const indexes=computed(()=>indexesFor(plans.value))
   // 所有画面读取同一份线路属性。零延时线路和实时报警直接取最新采样。
   const delays=computed(()=>new Map(plans.value.filter(p=>p.line.liveDelay>0).map(p=>[p.line.id,p.line.liveDelay*1000])))
@@ -110,15 +113,16 @@ export function useMotion({plans, config, payload, signs, source}) {
       let sample
       if (manualMode) {
         const row=history.around(key,t)
-        if (!row.left) continue
-        const v=row.left.value
+        if (!row.left && !f.custom) continue
+        const v=row.left?.value ?? f.initial
         sample={...row,value:v,status:'手动 '+(f.driver==='axis'?Math.round(100*v)+'%':f.driver==='flag'?v?'有效':'无效':v)}
       } else {
         const failure=Object.values(binding.points).map(p=>isSample(p)!==!!replay ?
           (replay?'回放不读取现场点位':'模拟点位仅供案例回放') : issues.get(pointKey(p))).find(Boolean)
         sample=failure?{status:failure}:t>=started?evaluate(binding,history,t):{status:'缓冲中'}
       }
-      if (target.ready===false) sample={status:target.issue || '线路不可运行'}
+      if (f.iecType && sample.value!=null && !validPropertyValue(f,sample.value)) sample={status:'读数类型或范围无效'}
+      if (target.ready===false && !f.iecType) sample={status:target.issue || '线路不可运行'}
       else if (f.driver==='rfid' && sample.left) sample=locate(indexes.value.get(target.vehicle),sample,t)
       else if (target.payload && f.key==='cargo' && sample.value!=null) {
         sample.status=(manualMode?'手动 ':'')+(sample.value?'有料':'无料')

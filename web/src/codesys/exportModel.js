@@ -1,3 +1,4 @@
+import { extendTarget, propertyTarget } from '../twin/propertyModels.js'
 import { readDocument } from '../twin/designDocument.js'
 import { lineVehicles, vehicleIds, vehiclePart } from '../components/track-models/lineConfig.js'
 import { planLineRuns } from '../components/track-models/lineRoutes.js'
@@ -69,6 +70,13 @@ function variableRows(document) {
   const targets = [...activeTargets, ...retainedMounts(document.signs.boards, lines, cars)
     .filter(t => !keys.has(t.key)).map(t => ({ ...t, dormant: true }))]
   const targetsByKey = new Map(targets.map(target => [target.key, target]))
+  const definitions = new Map(), propertyKeys = new Map()
+  for (const target of activeTargets) {
+    const owner = propertyTarget(target)
+    if (!owner) continue
+    propertyKeys.set(JSON.stringify([owner.id,owner.partId]),target.key)
+    definitions.set(target.key,extendTarget(document.motion,{...owner,fields:[]}).fields)
+  }
   const slots = new Map()
   const uses = new Map()
   const plans = planLineRuns(document.instances, lines, document.vehicleLinks)
@@ -108,6 +116,9 @@ function variableRows(document) {
   // Include motion-affecting fields for entities in the exported project (skip static map install IDs).
   for (const target of targets) {
     if (target.dormant) continue
+    for (const f of definitions.get(target.key) || []) {
+      if (f.custom) add(makeVariableId(target.key,f.key), f.label, f.iecType, f.unit, target.name+' · '+f.label, '扩展属性')
+    }
     let fields
     try { fields = motionFields(target.partId) } catch { fields = [] }
     for (const field of fields) {
@@ -141,9 +152,16 @@ function variableRows(document) {
     try { tuple = JSON.parse(rawKey) } catch { throw new Error('运行属性引用无法解析，暂不能导出。') }
     check(Array.isArray(tuple) && tuple.length === 3, '运行属性引用格式无效。')
     const [target, partId, fieldKey] = tuple
-    const targetInfo = targetsByKey.get(target)
-    const field = motionFields(partId).find(row => row.key === fieldKey)
+    const mapped = propertyKeys.get(JSON.stringify([target,partId]))
+    const targetInfo = targetsByKey.get(mapped || target)
+    const declared = extendTarget(document.motion,{id:target,partId,fields:[]}).fields.find(f=>f.key===fieldKey)
+    if (declared && !mapped && !target.startsWith('equipment:')) continue
+    const field = declared || motionFields(partId).find(row => row.key === fieldKey)
     check(field, `运行属性 ${target}/${fieldKey} 未在部件目录中声明。`)
+    if (declared) {
+      add(makeVariableId(mapped || target,fieldKey), field.label, field.iecType, field.unit, target+' · '+field.label, '运行属性')
+      continue
+    }
     const slotId = makeVariableId(target, fieldKey === 'tag' && target.startsWith('vehicle:') ? 'currentRfid' : fieldKey)
     const config = { slotId, target, fieldKey, mode: binding.mode }
     for (const key of ['min', 'max', 'outSec', 'backSec']) if (Number.isFinite(binding[key])) config[key] = binding[key]
@@ -168,13 +186,15 @@ function variableRows(document) {
       const variableKey = binding?.plc ? makeVariableId(board.target, `slot_${hash(JSON.stringify(binding.plc))}`)
         : item.slot && !binding ? `${board.target}/slot_${template.id}_${item.id}`
         : makeVariableId(board.target, fieldKey)
-      const variableId = mustExport
+      const declared = !binding?.plc && (!item.slot || binding) && definitions.get(board.target)?.find(f=>f.key===source)
+      const staleCustom = !binding?.plc && source?.startsWith('custom_') && !declared && (!item.slot || binding)
+      const variableId = mustExport && !staleCustom
         ? add(variableKey, item.text || target.fields?.[source] || source,
-          sourceType(target, source, item), binding?.unit ?? item.unit,
+          declared?.iecType || sourceType(target, source, item), declared ? declared.unit : binding?.unit ?? item.unit,
           `${target.caption || target.name} · ${item.text || source}`, `信息板 ${board.id}`)
         : null
       return {
-        ...copy(item), variableId,
+        ...copy(item), variableId, ...(staleCustom ? { source: 'name', variableId: null } : {}),
         // Display configuration is retained; concrete PLC references are intentionally omitted.
         binding: binding ? { ...(binding.source ? { source: binding.source } : {}),
           ...(binding.unit !== undefined ? { unit: binding.unit } : {}),

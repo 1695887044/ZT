@@ -110,7 +110,8 @@ async function raw() {
 try {
   const status = await until(async () => { const s = await api('status'); return s.tcp?.listening && s }, 'isolated backend')
   check('隔离实例只监听回环，使用独立数据目录', status.tcp.runtimeAddress === host && status.tcp.runtimePort === tcp && status.web.runtimeAddress === host && resolve(status.home) === home)
-  const projectsOnly = process.argv.includes('--projects')
+  const propertiesOnly = process.argv.includes('--properties')
+  const projectsOnly = propertiesOnly || process.argv.includes('--projects')
   const sidebarOnly = process.argv.includes('--sidebar')
   const motionOnly = process.argv.includes('--motion')
   const caseOnly = process.argv.includes('--case')
@@ -135,7 +136,10 @@ try {
   }
   for (const domain of ['Runtime', 'Network', 'Page']) await send(domain + '.enable')
   await viewport(1536)
-  if (profilesOnly) {
+  if (propertiesOnly) {
+    const { checkProperties } = await import('./properties-browser.mjs')
+    await checkProperties({ send, show, evaluate, click, shot, check, origin, home, viewport, until })
+  } else if (profilesOnly) {
     const { checkDeviceProfiles } = await import('./device-profiles-browser.mjs')
     await checkDeviceProfiles({ send, show, evaluate, click, shot, check, origin, viewport, noOverflow, requests })
   } else if (caseOnly) {

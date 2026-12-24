@@ -3,18 +3,23 @@ import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { editHistory, editSigns } from '../components/map-editor/mapDocumentStore.js'
 import { readScene, saveScene, sceneLibrary } from '../components/signs/sceneStorage.js'
 import { allSigns, applyPlanSigns, deviceTargets } from './planSignSession.js'
-import { equipment } from './editorSession.js'
+import PropertyManager from './PropertyManager.vue'
+import { propertySigns } from './propertyModels.js'
+import { equipment, motion } from './editorSession.js'
 import VehicleManager from './VehicleManager.vue'
 const SignManager = defineAsyncComponent(() => import('../components/signs/SignManager.vue'))
 const BodyMarkManager = defineAsyncComponent(() => import('../components/signs/BodyMarkManager.vue'))
-const props = defineProps({ section:String, editor:Object, targets:Array, cars:Array, plugins:Object, builtinPayloads:Function })
+const props = defineProps({ section:String, editor:Object, motionTargets:Array, targets:Array, cars:Array, plugins:Object, builtinPayloads:Function })
 const emit = defineEmits(['motion', 'back', 'scope-change'])
 const scope = ref('plan'), scenes = shallowRef([]), record = shallowRef(), problem = ref(''), status = ref(''), loadError = ref('')
 const scene = computed(() => scenes.value.find(s => s.id === scope.value))
 const isPlan = computed(() => scope.value === 'plan')
 const marks = computed(() => props.section === 'marks')
 const title = computed(() => scene.value?.label || '当前方案')
-const targets = computed(() => isPlan.value ? [...props.targets, ...deviceTargets.value] : record.value?.targets || [])
+const targets = computed(() => isPlan.value ? [...props.targets, ...propertySigns(deviceTargets.value,motion.value)] : record.value?.targets || [])
+const otherTargets=computed(()=>(props.motionTargets || []).filter(t=>!t.vehicle))
+const selected=ref('')
+const propertyTarget=computed(()=>otherTargets.value.find(t=>t.id===selected.value) || otherTargets.value[0])
 const cars = computed(() => isPlan.value ? props.cars : scene.value?.cars || [])
 const signs = computed(() => isPlan.value ? allSigns.value : sceneLibrary(record.value))
 const options = computed(() => scenes.value.filter(s => !marks.value || s.cars.length))
@@ -62,6 +67,14 @@ function save(next) {
       <span role="status">{{ isPlan ? editor.notice : status || '应用后保存在当前浏览器，独立于方案。' }}</span>
     </div>
     <p v-if="loadError" role="alert">{{ loadError }}</p>
+    <div class="tools" v-if="section==='vehicles' && propertyTarget">
+      <label>负载、轨道与设备
+        <select :value="propertyTarget.id" aria-label="属性对象" style="max-width:min(300px, 70vw)" @change="selected=$event.target.value">
+          <option v-for="t in otherTargets" :key="t.id" :value="t.id">{{t.label}}</option>
+        </select>
+      </label>
+      <PropertyManager :key="propertyTarget.id" :target="propertyTarget" :editor="editor" caption="设备属性" />
+    </div>
     <VehicleManager v-if="section==='vehicles'" :editor="editor" :plugins="plugins" :cars="cars" :builtin-payloads="builtinPayloads" @motion="emit('motion')" />
     <p v-else-if="problem" role="alert">{{ problem }}</p>
     <BodyMarkManager v-else-if="marks" :key="scope" :cars="cars" :scope="title" :scene="scene?.id" :doc="isPlan ? editSigns.bodyMarks : record.doc" :save="save" />

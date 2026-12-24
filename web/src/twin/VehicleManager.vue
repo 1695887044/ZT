@@ -11,6 +11,8 @@ import { retainedMounts } from '../components/signs/signRegistry.js'
 import SignReference from '../components/signs/SignReference.vue'
 import BodyMarkReference from '../components/signs/BodyMarkReference.vue'
 import PayloadDialog from '../components/payloads/PayloadDialog.vue'
+import PropertyManager from './PropertyManager.vue'
+import { motionFields } from '../motion/registry.js'
 import VehicleLinksDialog from './VehicleLinksDialog.vue'
 import { current, motion, payloads } from './editorSession.js'
 
@@ -103,6 +105,7 @@ const losses = computed(() => {
     const faces = faceKeys(VEHICLE_MARK_KINDS[next.partId])
     if (editSigns.value.bodyMarks?.faces.some(f => f.vehicle === id && !faces.includes(f.face))) lost.push('副头标识')
     if (retainedMounts(editSigns.value.boards, [line.value]).some(t => t.vehicleId === id)) lost.push('负载信息牌')
+    if (motion.value?.properties?.instances.some(i => i.id==='vehicle:'+id || i.id==='payload:'+id)) lost.push('实例属性')
     if (lost.length) changes.push(id + ' 换型将清除原车型的' + lost.join('、') + '。')
   }
   return changes
@@ -190,6 +193,7 @@ function inspect(row) {
         </div>
       </div>
       <div class="refs">
+        <PropertyManager :editor="editor" :target="{id:'vehicle:'+row.id,partId:row.part.id,label:row.id,fields:motionFields(row.part.id)}" />
         <SignReference :target="{ key:'vehicle:'+row.id, id:row.id, moving:true }" />
         <BodyMarkReference v-if="editSigns.bodyMarks?.templates?.length" :vehicle="row.id" :cars="cars" :doc="editSigns.bodyMarks" @apply="editor.applyBodyMarks($event)" />
       </div>
@@ -235,7 +239,7 @@ function inspect(row) {
         </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <template v-else-if="removed.length || losses.length">
-          <p v-if="removed.length" role="alert">改号或移除将清除 {{ removed.join('、') }} 的负载、车身标识、信息牌和变量绑定。</p>
+          <p v-if="removed.length" role="alert">改号或移除将清除 {{ removed.join('、') }} 的实例属性、负载、车身标识、信息牌和变量绑定。</p>
           <p v-for="item in losses" :key="item" role="alert">{{ item }}</p>
           <p>可通过「撤销」恢复此次变更前的配置。</p>
         </template>

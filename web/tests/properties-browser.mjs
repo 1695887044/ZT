@@ -1,0 +1,91 @@
+// node tests/platform-browser.mjs <dist> --properties
+import { blankDesign } from '../src/twin/designDocument.js'
+import { preparePropertySave, syncLegacyDesigns } from '../src/twin/projectProperties.js'
+import { propertyDraft, withPropertyDraft, PROPERTY_MODULES } from '../src/twin/propertyModels.js'
+import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+export async function checkProperties({ send, show, evaluate, click, shot, check, origin, home, viewport, until }) {
+  async function api(path,method='GET',body,status=200) {
+    const response=await fetch(origin+'/api/twin/'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    const result=await response.json()
+    if (response.status!==status) throw Error(JSON.stringify(result).slice(0,140))
+    return result
+  }
+  const doc=blankDesign(), target={id:'vehicle:RGV-01',partId:'rgv-dual'}
+  const single=withPropertyDraft(null,target,{model:[],instance:PROPERTY_MODULES.at(-1).fields})
+  single.bindings[JSON.stringify([target.id,target.partId,'custom_battery'])]={mode:'number',points:{value:{kind:'plc',deviceId:'demo',variable:'Battery'}}}
+  const project=await api('projects','POST',{name:'属性测试',designs:['甲','乙'].map(name=>({name,document:{...doc,motion:single}}))})
+  const current=await api('projects/'+project.id)
+  const [a,b]=current.designs
+  const draft=propertyDraft(null,target)
+  draft.model=PROPERTY_MODULES[0].fields
+  const design={name:a.name,revision:a.revision,document:{...doc,motion:withPropertyDraft(null,target,draft)}}
+  const input=preparePropertySave(current,design,a.id)
+  await api('designs/'+a.id,'PUT',input)
+  const usingOldCore=process.argv.includes('--legacy-core')
+  check('识别项目同步能力',!!current.propertySync===!usingOldCore)
+  const sync=()=>syncLegacyDesigns(current,input,(id,update)=>api('designs/'+id,'PUT',update))
+  check('按核心能力同步属性',!(await sync()))
+  if (usingOldCore) check('旧核心检测过期版本并停止', (await sync()).includes('未确认同步'))
+  const sibling=await api('designs/'+b.id), old=await api('designs/'+b.id+'?version=1')
+  check('项目级同步保留历史版本',sibling.version===2 && sibling.document.motion.properties.models.length===1 && !old.document.motion.properties.models.length)
+  check('兄弟方案原有单车字段和点位保留',sibling.document.motion.properties.instances[0].fields.length===3 && Object.keys(sibling.document.motion.bindings).length===1)
+  await api('designs/'+a.id,'PUT',input,409)
+  const latest=await api('projects/'+project.id)
+  const removing=preparePropertySave(latest,{...design,document:doc},a.id)
+  await api('designs/'+a.id,'PUT',removing,409)
+  check('并发旧版本拒绝且关联方案未被改写',(await api('designs/'+b.id)).revision===2)
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:home})
+  await send('Page.navigate',{url:origin+'/#/vehicles'})
+  const d='.prop-dialog[open] '
+  const visible=s=>show('!!document.querySelector('+JSON.stringify(s)+')')
+  const inputText=async(s,value)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event("input",{bubbles:true}))})()`)
+  await visible('[data-add-vehicle]')
+  await click('[data-add-vehicle]')
+  await click('[data-save-vehicles]')
+  await visible('[data-car="RGV-02"]')
+  const open=id=>click('[data-car="RGV-0'+id+'"] [data-properties]')
+  await open(1)
+  await click(d+'[data-scope="base"]')
+  check('继承字段只读',await evaluate('document.querySelector(".prop-dialog[open]").innerText.includes("当前站号") && !document.querySelector(".prop-dialog[open] [data-field-key]")'))
+  await click(d+'[data-scope="instance"]')
+  await click(d+'[data-add-field]')
+  await inputText(d+'[data-field-label]','电池电量')
+  await inputText(d+'[data-field-key]','speedMmPerSec')
+  await click(d+'[data-apply-properties]')
+  await visible(d+'[role=alert]')
+  check('拒绝占用基础标识',await evaluate('document.querySelector(".prop-dialog[open] [role=alert]").innerText.includes("占用")'))
+  await inputText(d+'[data-field-key]','battery')
+  await click(d+'[data-scope="model"]')
+  await click(d+'[data-add-module]')
+  await shot('property-editor')
+  await viewport(390)
+  check('窄屏无横向溢出',await evaluate('[".prop-dialog[open]",".prop-dialog[open] section"].every(s=>{const e=document.querySelector(s);return e.scrollWidth<=e.clientWidth})'))
+  await shot('property-mobile')
+  await viewport(1536)
+  await click(d+'summary')
+  await inputText(d+'[aria-label="自定义型号名称"]','定制车')
+  await click(d+'details button')
+  const path=join(home,'定制车.properties.json')
+  const file=await until(async()=>{try{return JSON.parse(await readFile(path,'utf8'))}catch{}},'下载型号')
+  check('型号文件包含两层扩展定义',file.fields.length===5 && !file.bindings)
+  await click(d+'[data-apply-properties]')
+  await open(2)
+  await click(d+'[data-scope="model"]')
+  check('同型车继承四个升降信号',await evaluate('document.querySelectorAll(".prop-dialog[open] [data-field-key]").length===4'))
+  await click(d+'[data-scope="instance"]')
+  check('单车属性隔离',await evaluate('!document.querySelector(".prop-dialog[open] [data-field-key]")'))
+  const {root}=await send('DOM.getDocument')
+  const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector:d+'input[type=file]'})
+  await send('DOM.setFileInputFiles',{nodeId,files:[path]})
+  await visible(d+'[data-field-key]')
+  await click(d+'[data-apply-properties]')
+  await show('document.querySelector("[data-car=RGV-02] [data-properties]").innerText.includes("定制车")')
+  await click('.plan-config > .tools button:nth-of-type(2)')
+  await show('!document.querySelector("[data-car=RGV-02] [data-properties]").innerText.includes("定制车")')
+  await click('.plan-config > .tools button:nth-of-type(3)')
+  await show('document.querySelector("[data-car=RGV-02] [data-properties]").innerText.includes("定制车")')
+  await click('[data-open-motion]')
+  await visible('[data-motion-field="custom_battery"]')
+  check('导入、撤销重做和运行绑定字段',await evaluate('document.querySelector("[data-motion-field=custom_battery]").innerText.includes("电池电量")'))
+}

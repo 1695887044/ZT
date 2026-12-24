@@ -217,7 +217,8 @@ import SignReference from '../components/signs/SignReference.vue'
 import { keepTargets } from '../components/signs/signModel.js'
 import { equipmentTargets, itemSigns, importItemSigns } from '../equipment/signs.js'
 import DesignBar from '../twin/DesignBar.vue'
-import { equipment } from '../twin/editorSession.js'
+import { equipment, motion } from '../twin/editorSession.js'
+import { propertySigns } from '../twin/propertyModels.js'
 import { editMap } from '../components/map-editor/mapDocumentStore.js'
 import { downloadText } from '../api.js'
 import EquipmentTree from '../equipment/EquipmentTree.vue'
@@ -263,8 +264,12 @@ const slots=computed(()=>data.value.items.flatMap(r=>r.slots?.map(s=>({ id:s.id,
 const material=ref(''), arm=ref(''), target=ref(''), summary=ref(''), occupied=shallowRef({})
 let stage, worker
 const signLayer=ref()
-const signDevices=computed(()=>equipmentTargets(data.value.items))
-const resolveSign=t=>stage?.resolveSign(t)
+const signDevices=computed(()=>propertySigns(equipmentTargets(data.value.items),demo.value ? null : motion.value))
+const resolveSign=t=>{
+  const resolved=stage?.resolveSign(t)
+  if (resolved && !demo.value) resolved.values={...t.initial,...resolved.values}
+  return resolved
+}
 function tell(text,err=false) { message.value=text; warning.value=err }
 function clearPick() { pick.value=null; candidate.value=null; viewAxis.value=null }
 function choose(id,i=-1) {

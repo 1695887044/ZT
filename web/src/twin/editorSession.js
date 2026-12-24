@@ -7,6 +7,8 @@ import { serializeMap } from '../components/track-models/trackRegistry.js'
 import { DEFAULT_SPEED, normalizeDocument, readDocument, designFile, projectFile } from './designDocument.js'
 import { get, put, post, downloadText } from '../api.js'
 
+import { modelKey, preparePropertySave, syncLegacyDesigns } from './projectProperties.js'
+let savedModelKey = '[]'
 export const projectsUrl = '/api/twin/projects'
 export const designUrl = id => '/api/twin/designs/' + id
 export { selectedProject }
@@ -54,6 +56,7 @@ export function canReplace() {
   return !dirty.value || window.confirm('当前编辑图有未保存的修改。放弃这些修改并继续吗？')
 }
 export function closeDocument() {
+  savedModelKey = '[]'
   current.value = null
   resetEditMap()
   speed.value = DEFAULT_SPEED
@@ -82,6 +85,7 @@ export function openDocument(record) {
   speed.value = data.speed
   equipment.value = data.equipment
   hoists.value = data.hoists
+  savedModelKey = modelKey(data)
   motion.value = data.motion
   payloads.value = data.payloads
   current.value = meta
@@ -109,18 +113,40 @@ export async function createDrawingProject(file, stillHere) {
   if (opened) drawingPreview.value = saved.id
   return opened
 }
+export async function saveProjectDesign(projectId, design, id) {
+  const project = await get(projectsUrl + '/' + projectId)
+  const input = preparePropertySave(project, design, id)
+  const mode = project.propertySync ? '全部方案会一起保存。' : '当前核心按方案逐份保存，遇到版本冲突会停止，已保存的方案仍保留。'
+  if (input.propertyUpdates.length && !window.confirm('项目同型号属性将同步到另外 ' + input.propertyUpdates.length + ' 份方案，并分别保留旧版本。' + mode + '继续保存吗？'))
+    throw Error('已取消保存。')
+  const saved = id ? await put(designUrl(id),input) : await post(projectsUrl + '/' + projectId + '/designs',input)
+  const warning = await syncLegacyDesigns(project,input,(other,body)=>put(designUrl(other),body))
+  return {saved,document:input.document,warning}
+}
 export async function saveDocument(target = null) {
   if (saving.value) return
   const previous = current.value
-  const document = snapshot(), sent = fingerprint()
+  let document = snapshot(), sent = fingerprint()
   saving.value = true
   try {
-    let result, projectName
+    let result, projectName, warning
     if (target) {
       const design = { name: target.name, document }
       if (target.projectId) {
         projectName = target.projectName
-        result = await post(projectsUrl + '/' + target.projectId + '/designs', design)
+        const response = await saveProjectDesign(target.projectId, design)
+        document = response.document
+        result = response.saved
+        warning = response.warning
+        if (modelKey(document) !== modelKey(design.document)) {
+          // 保留请求期间新增的实例字段和点位。
+          if (sent === fingerprint()) {
+            motion.value = document.motion
+            sent = fingerprint()
+          } else if (JSON.stringify(motion.value) === JSON.stringify(design.document.motion)) {
+            motion.value = document.motion
+          }
+        }
       } else {
         const created = await post(projectsUrl, { name: target.projectName, designs: [design] })
         projectName = created.name
@@ -128,12 +154,20 @@ export async function saveDocument(target = null) {
       }
     } else {
       projectName = previous.projectName
-      result = await put(designUrl(previous.id), { name: previous.name, revision: previous.revision, document })
+      const design = { name:previous.name, revision:previous.revision, document }
+      const sync = modelKey(document) !== savedModelKey || previous.version < previous.revision || modelKey(document) !== '[]'
+      if (sync) {
+        const response = await saveProjectDesign(previous.projectId,design,previous.id)
+        result = response.saved
+        warning = response.warning
+      } else result = await put(designUrl(previous.id), design)
     }
+    savedModelKey = warning ? null : modelKey(document)
     if (target) editHistory.value = createMapHistory()
     current.value = { ...result, version: result.revision, projectName }
     selectedProject.value = result.projectId
-    baseline.value = sent
+    baseline.value = warning ? '' : sent
+    if (warning) window.alert(warning)
     // 在服务端应答前继续编辑，不应把这段新改动打上刚保存的版本号。
     return { ...current.value, document }
   } finally { saving.value = false }
