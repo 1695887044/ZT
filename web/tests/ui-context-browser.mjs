@@ -1,7 +1,7 @@
 // 由 platform-browser.mjs <dist> --ui-context 调用。使用隔离回环服务，不接触真实设备。
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { simulator, modbusReply } from '../../tests/plc-simulators.mjs'
 
@@ -125,7 +125,11 @@ export async function checkUiContext({ send, show, evaluate, click, shot, check,
     await click('[data-export-menu]')
     await wait(150)
     await saveShot('04-交付导出下拉菜单')
-    await click('[data-export-menu]')
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: home })
+    await click('[data-export-webvisu]')
+    const zip = await until(() => readFile(join(home, 'RGV WebVisu_WebVisu.zip')), '下载 WebVisu 工程')
+    const runtime = await readFile(join(home, 'wwwroot/assets/ViewerRuntime.js'))
+    check('交付包内含签名目录的完整运行文件和变量表', zip.includes(runtime) && zip.includes('RGV_WebVisu/变量表.csv'))
     await viewport(390)
     await wait(250)
     await saveShot('03-现场直播-窄屏390')

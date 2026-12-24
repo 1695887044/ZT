@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+﻿import * as THREE from 'three'
 import { createApp, h, ref } from 'vue'
 import SignLayer from '../components/signs/SignLayer.vue'
 import { createSceneVisuals, createSceneTrack, createSceneVehicle, createSceneStation, sceneFraming } from '../components/track-models/sceneVisuals.js'
@@ -51,12 +51,14 @@ export function mount(host, model) {
   // WebVisu iframe is usually embedded in a PLC page; keep rendering cheap on integrated GPUs.
   renderer.setPixelRatio(Math.min(1, window.devicePixelRatio || 1))
   renderer.shadowMap.enabled = false
-  const plans = new Map(planLineRuns(model.scene.map.modules, model.scene.map.lines, model.scene.map.vehicleLinks).map(p => [p.line.id, p]))
+  const gearLine = model.scene.gearLine
+  const plans = new Map()
   if (gearLine) {
     const route = buildRouteFromMap(model.scene.map.modules)
     plans.set('L01', { line: model.scene.map.lines[0], route, state: '闭环', items: model.scene.map.modules })
+  } else {
+    for (const p of planLineRuns(model.scene.map.modules, model.scene.map.lines, model.scene.map.vehicleLinks)) plans.set(p.line.id, p)
   }
-  const gearLine = model.scene.gearLine
   const joints = gearLine ? new Map() : createSlopeJoints(model.scene.map.modules, shared)
   const gearRuntimes = new Map()
   for (const instance of model.scene.map.modules) {

@@ -94,7 +94,7 @@ async function exportWebVisu() {
   try {
     const name = [current.value?.projectName, current.value?.name].filter(Boolean).join('_') || 'RGV WebVisu'
     const model = createWebVisuExport({ name, document: snapshot() })
-    const response = await fetch('/codesys/ViewerRuntime.js', { cache: 'no-store' })
+    const response = await fetch('/assets/ViewerRuntime.js', { cache: 'no-store' })
     if (!response.ok) throw new Error('WebVisu 3D 运行时文件不可用，请先构建平台前端。')
     const bytes = makeWebVisuZip(model, await response.text())
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))

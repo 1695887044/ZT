@@ -13,7 +13,7 @@ await build({
   plugins: [vue()],
   build: {
     target: 'es2018',
-    outDir: path.join(root, 'public', 'codesys'),
+    outDir: path.join(root, 'public', 'assets'),
     emptyOutDir: false,
     minify: 'esbuild',
     sourcemap: false,
@@ -27,10 +27,10 @@ await build({
     rollupOptions: { output: { inlineDynamicImports: true } }
   }
 })
-const output = path.join(root, 'public', 'codesys')
+const output = path.join(root, 'public', 'assets')
 const jsPath = path.join(output, 'ViewerRuntime.js')
 const cssPath = path.join(output, 'ViewerRuntime.css')
 const [runtime, css] = await Promise.all([readFile(jsPath, 'utf8'), readFile(cssPath, 'utf8')])
 await writeFile(jsPath, 'window.process = window.process || { env: {} };' + runtime + '\nwindow.RgvWebVisuRuntime.installStyles(' + JSON.stringify(css) + ');\n', 'utf8')
 await rm(cssPath)
-process.stdout.write('Built public/codesys/ViewerRuntime.js\n')
+process.stdout.write('Built public/assets/ViewerRuntime.js\n')

@@ -55,8 +55,8 @@ docs/code-changes/
 
 # Generated frontend bundles and temporary build work
 /src/RgvCollector/wwwroot/assets/
-/web/public/codesys/ViewerRuntime.js
-/web/public/codesys/*.css
+/web/public/assets/ViewerRuntime.js
+/web/public/assets/ViewerRuntime.css
 /web/.codex-build-tmp/
 /web/.tmp-build*/
 /web/tests/rgv-single-head-preview.html
