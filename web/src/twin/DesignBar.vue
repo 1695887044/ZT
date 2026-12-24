@@ -48,6 +48,7 @@ import { current, dirty, saving, listProjects, selectedProject, snapshot, speed,
 import { maxDelay } from '../motion/registry.js'
 import { createWebVisuExport } from '../codesys/exportModel.js'
 import { makeWebVisuZip } from '../codesys/package.js'
+import viewerRuntimeUrl from '../../.build-tmp/webvisu/ViewerRuntime.js?url'
 const props = defineProps({
   hideSpeed: Boolean,
   delayLine: String,
@@ -94,7 +95,7 @@ async function exportWebVisu() {
   try {
     const name = [current.value?.projectName, current.value?.name].filter(Boolean).join('_') || 'RGV WebVisu'
     const model = createWebVisuExport({ name, document: snapshot() })
-    const response = await fetch('/assets/ViewerRuntime.js', { cache: 'no-store' })
+    const response = await fetch(viewerRuntimeUrl, { cache: 'no-store' })
     if (!response.ok) throw new Error('WebVisu 3D 运行时文件不可用，请先构建平台前端。')
     const bytes = makeWebVisuZip(model, await response.text())
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
