@@ -2,6 +2,7 @@
   <section class="survey-view" aria-label="巡线建图" data-survey-view>
     <div ref="host" class="surface"></div>
     <Teleport v-if="tools" :to="tools">
+      <button data-map-binding title="进入独立的地图绑卡界面（选地图、绑线路、设起点，无需车辆连接）" @click="emit('mapbind')">地图绑卡</button>
       <button v-if="source" :disabled="status.running" data-open-reports @click="openReports">读卡记录 · {{ source.rows.length }}</button>
       <button v-if="status.count" data-remove-tail :disabled="status.running" @click="open('tail')">撤回末段</button>
       <button data-return-editor :disabled="status.running" @click="emit('back')">返回地图</button>
@@ -65,7 +66,7 @@ import styles from '../survey/style.css?inline'
 import platformStyles from '../survey/platform.css?inline'
 
 const props=defineProps({editor:{type:Object,required:true}})
-const emit=defineEmits(['back'])
+const emit=defineEmits(['back','mapbind'])
 const host=ref(null),tools=shallowRef(null),status=reactive({running:false,count:0})
 const dialog=ref(''),error=ref(''),checked=ref(false),target=ref(''),tailLabel=ref('')
 const totals=reactive({rfid:0,mark:0})

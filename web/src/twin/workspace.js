@@ -12,7 +12,8 @@ export const twin = {
       pages: [
         { key: 'designs', label: '方案管理', icon: 'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z M3 10h18', load: () => import('../views/ProjectsView.vue') },
         planPage('mapeditor', '地图编辑', 'M4 20l4-1 11-11-3-3L5 16z M13 6l3 3 M4 20l1-4'),
-        planPage('survey', '巡线建图', 'M6 6h10a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h10M6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4M16 17l3 3-3 3')
+        planPage('survey', '巡线建图', 'M6 6h10a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h10M6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4M16 17l3 3-3 3'),
+        planPage('mapbind', '地图绑卡', 'M4 6h16M4 12h10M4 18h16M17 9l3 3-3 3')
       ]
     },
     {

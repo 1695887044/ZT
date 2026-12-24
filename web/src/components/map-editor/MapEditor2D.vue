@@ -9,9 +9,10 @@
       </select>
       <button class="btn small ghost" data-show-files :aria-pressed="panel==='files'" @click="togglePanel('files')">文件与示例</button>
       <button class="btn small ghost" data-open-cad @click="openCad">导入 CAD</button>
-      <button class="btn small ghost" data-open-survey @click="emit('navigate','survey')">巡线建图</button>
+      <button class="btn small ghost" data-open-survey title="学习功能：用示例轨道练习巡线，不用于正式底图绑卡" @click="emit('navigate','survey')">巡线建图</button>
+      <button class="btn small" data-open-map-bind title="进入独立地图绑卡界面（选地图、绑线路、设起点，无需车辆连接）" @click="emit('navigate','mapbind')">地图绑卡</button>
+      <button class="btn small" data-show-preview title="查看当前底图的 3D 静态预览，无需车辆连接" @click="emit('navigate','simulation')">3D 预览</button>
       <span class="bar-space"></span>
-      <button class="btn small ghost" data-show-preview @click="emit('navigate','simulation')">3D 预览</button>
       <button class="btn small" data-show-properties :aria-pressed="panel==='properties'" @click="togglePanel('properties')">属性</button>
       <button class="btn small ghost" :aria-pressed="panel==='keys'" @click="togglePanel('keys')">快捷键</button>
       <button class="btn small" data-map-focus :aria-pressed="focusMode" @click="toggleFocus">{{ focusMode?'退出专注':'专注' }} · F</button>
@@ -3854,7 +3855,13 @@ function appendSurvey(plan) {
   showNotice('已加入 ' + added.length + ' 段巡线轨道。可撤销，保存方案后生效。')
   return true
 }
-defineExpose({ appendSurvey, applyMotionSettings, showError, showNotice, editRfid, applyBodyMarks, saveVehicles, saveVehicleLinks, undo, redo, notice, recordPayloadChange })
+// 预铺底图读卡绑定：只提交已校验的新增 RFID 点位，轨道几何、连接与线路配置保持不变，整步可撤销。
+function applySurveyBindings(plan) {
+  if (!commitDocument(plan.items, '底图读卡绑定', editSigns.value, editLines.value, activeLineId.value)) return false
+  showNotice('已写入 ' + plan.added + ' 个 RFID 点位，沿用 ' + plan.reused + ' 个原有位置。可撤销，保存方案后生效。')
+  return true
+}
+defineExpose({ appendSurvey, applySurveyBindings, applyMotionSettings, showError, showNotice, editRfid, applyBodyMarks, saveVehicles, saveVehicleLinks, undo, redo, notice, recordPayloadChange })
 </script>
 
 <style scoped>

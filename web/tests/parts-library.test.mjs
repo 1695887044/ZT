@@ -442,7 +442,7 @@ test('工程、采集与公共设置各自注册，每个页面均有唯一的�
   const { pages, resolveRoute } = await import('../src/platform/navigation.js')
   assert.deepEqual(pages.filter(p => p.workspace.id === 'collector').map(p => p.key),
     ['monitor', 'history', 'files', 'rfid', 'debug', 'assistant'])
-  assert.deepEqual(pages.filter(p => p.workspace.id === 'twin').map(p => p.key), ['designs', 'mapeditor', 'survey', 'vehicles', 'signs', 'marks', 'equipment', 'parts', 'simulation', 'demo'])
+  assert.deepEqual(pages.filter(p => p.workspace.id === 'twin').map(p => p.key), ['designs', 'mapeditor', 'survey', 'mapbind', 'vehicles', 'signs', 'marks', 'equipment', 'parts', 'simulation', 'demo'])
   assert.deepEqual(pages.filter(p => p.workspace.id === 'settings').map(p => p.key), ['projects', 'protocol', 'plc', 'xpico', 'service', 'plugins', 'upgrade'])
   assert.equal(resolveRoute('#/plugins').page.group.id, 'settings-platform')
   for (const page of pages) {

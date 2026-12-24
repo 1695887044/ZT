@@ -1,8 +1,9 @@
 <template>
-  <div class="demo-page" :class="{ 'map-work': drawing, 'config-work': configuring || surveying }" :data-mode="mode" :data-page="props.page">
+  <div class="demo-page" :class="{ 'map-work': drawing, 'config-work': configuring || surveying || mapBinding }" :data-mode="mode" :data-page="props.page">
     <div class="card">
       <DesignBar v-if="!isDemoSurface && !canvasFocus && !surveying" :hide-speed="section !== 'simulation'" />
-      <SurveyView v-if="surveying && mapEditor" :key="current?.id || 'draft'" :editor="mapEditor" @back="emit('navigate','mapeditor')" />
+      <SurveyView v-if="surveying && mapEditor" :key="current?.id || 'draft'" :editor="mapEditor" @back="emit('navigate','mapeditor')" @mapbind="emit('navigate','mapbind')" />
+      <MapBindingView v-if="mapBinding && mapEditor" :editor="mapEditor" @navigate="emit('navigate', $event)" />
       <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets"
         :cars="markCars" :plugins="plugins" :builtin-payloads="builtinPayloads"
         @motion="motionDialog = true" @back="emit('navigate','mapeditor')" />
@@ -41,7 +42,7 @@
         </div>
       </div>
       <MotionDialog v-if="motionDialog" :targets="motionEngine.targets.value" :indexes="motionEngine.indexes.value" :config="motion" @apply="applyMotion" @close="motionDialog = false" />
-      <div v-show="!configuring && !surveying" class="card-body demo-body">
+      <div v-show="!configuring && !surveying && !mapBinding" class="card-body demo-body">
         <div class="demo-layout">
           <MapEditor2D
             v-if="!isDemoSurface && editorMounted"
@@ -259,7 +260,9 @@ const props = defineProps({
 const isDemoSurface = computed(() => props.page === 'demo')
 const drawing = computed(() => !isDemoSurface.value && props.section === 'mapeditor')
 const surveying = computed(() => !isDemoSurface.value && props.section === 'survey')
+const mapBinding = computed(() => !isDemoSurface.value && props.section === 'mapbind')
 const SurveyView = defineAsyncComponent(() => import('./SurveyView.vue'))
+const MapBindingView = defineAsyncComponent(() => import('./MapBindingView.vue'))
 const configuring = computed(() => !isDemoSurface.value && ['vehicles','signs','marks'].includes(props.section))
 const canvasFocus = ref(false)
 function onCanvasState(value) {
