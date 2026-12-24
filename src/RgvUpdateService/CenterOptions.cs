@@ -55,8 +55,10 @@ internal sealed record CenterOptions(string ListenAddress, int Port, string Coll
         }
         else
         {
-            cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(directory,"server.pfx"),
-                Environment.GetEnvironmentVariable("RGV_CENTER_PFX_PASSWORD"), X509KeyStorageFlags.EphemeralKeySet);
+            using var store = new X509Store(StoreName.My,StoreLocation.CurrentUser);
+            store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+            cert = store.Certificates.SingleOrDefault(c=>StringComparer.OrdinalIgnoreCase.Equals(Fingerprint(c),ServerCertificateSha256))
+                ?? throw new InvalidOperationException("未找到当前用户的调试服务器证书。");
         }
         Require(cert.HasPrivateKey && StringComparer.OrdinalIgnoreCase.Equals(Fingerprint(cert),ServerCertificateSha256) &&
             Usable(cert,"1.3.6.1.5.5.7.3.1") && cert.MatchesHostname(ListenAddress,allowWildcards:false,allowCommonName:false),

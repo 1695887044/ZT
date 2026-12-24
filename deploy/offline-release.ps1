@@ -12,7 +12,7 @@ $repo=Split-Path -Parent $PSScriptRoot
 if (($Kind -ne 'full') -ne [bool]$Base) { throw 'Specify -Base <previous clean release directory> only for web or delta.' }
 if ($Base) { $Base=(Resolve-Path -LiteralPath $Base).Path }
 if (!$Destination) { $Destination=Join-Path $repo 'release' }
-$Destination=[IO.Path]::GetFullPath($Destination)
+$Destination=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 $build=Join-Path $repo ('.build-tmp\release-'+[Guid]::NewGuid().ToString('N').Substring(0,10))
 $artifacts=Join-Path $build 'build'
 $name="RgvCollector-$Version-$Kind-win-x64"
@@ -20,7 +20,7 @@ $folder=Join-Path $Destination $name
 $patch=Join-Path $Destination "$name.rgvupdate"
 $zip=Join-Path $Destination "$name.zip"
 $tool=Join-Path $Destination "$name-updater.exe"
-foreach ($file in @($folder,$patch,$zip,$tool)) { if (Test-Path -LiteralPath $file) { throw "Already exists: $file" } }
+foreach ($file in @($folder,$patch,$zip,$tool,"$patch.sha256","$zip.sha256","$tool.sha256")) { if (Test-Path -LiteralPath $file) { throw "Already exists: $file" } }
 if (!(Test-Path -LiteralPath (Join-Path $repo 'web\node_modules\.bin\vite.cmd'))) { throw 'Missing offline web dependencies.' }
 New-Item -ItemType Directory -Path $build | Out-Null
 [IO.Directory]::CreateDirectory($Destination) | Out-Null
@@ -55,6 +55,11 @@ try {
     dotnet publish src/RgvUpdater/RgvUpdater.csproj @flags -r win-x64 --self-contained true '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishSingleFile=true' '-p:EnableCompressionInSingleFile=true' '-p:DebugType=none' -o "$build\updater"
     Confirm-ReleaseStep 'Updater publish'
     Copy-Item -LiteralPath "$build\updater\RgvUpdater.exe" -Destination $stage
+    # The HTTPS host and the bootstrap script are installed separately from signed program updates.
+    dotnet publish src/RgvUpdateService/RgvUpdateService.csproj @flags -r win-x64 --self-contained true '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:PublishSingleFile=true' '-p:EnableCompressionInSingleFile=true' '-p:DebugType=none' "-p:Version=$Version" -o "$build\center"
+    Confirm-ReleaseStep 'Upgrade center publish'
+    New-Item -ItemType Directory -Path "$stage\update-center" | Out-Null
+    Copy-Item -LiteralPath "$build\center\RgvUpdateService.exe","$PSScriptRoot\update-center.ps1","$repo\docs\远程升级中心.md" -Destination "$stage\update-center"
   } else {
     Copy-Item -LiteralPath "$Base\RgvUpdater.exe" -Destination $stage
   }

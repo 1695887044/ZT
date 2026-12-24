@@ -4,6 +4,11 @@
 **/node_modules/
 **/.build-tmp/
 **/coverage/
+**/.rgv-updates/
+**/update-center/settings.json
+**/*.pfx
+**/*.p12
+**/update-center/server.cer
 **/.vite/
 
 # Runtime data, captures, and logs
