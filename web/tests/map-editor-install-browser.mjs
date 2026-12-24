@@ -16,7 +16,8 @@ const cadBlocks = process.argv.includes('--cad-blocks')
 const engineering = process.argv.includes('--engineering')
 const rfid = process.argv.includes('--rfid')
 const railPlate = process.argv.includes('--rail-plate')
-const evidenceDir = resolve(webRoot, '..', 'docs', 'code-changes', 'assets', process.env.RGV_EVIDENCE_DIR || (engineering ? 'ai-engineering-v1' : cad ? 'rgv-cad-v1' : lines ? 'map-lines' : railPlate ? '2026-12-22-rail-plate' : rfid ? '2026-12-22-rfid-install' : '2026-12-22-attachment-install'))
+const translationInsertion = process.argv.includes('--translation-insertion')
+const evidenceDir = resolve(webRoot, '..', 'docs', 'code-changes', 'assets', process.env.RGV_EVIDENCE_DIR || (translationInsertion ? '2026-12-24-translation-insertion' : engineering ? 'ai-engineering-v1' : cad ? 'rgv-cad-v1' : lines ? 'map-lines' : railPlate ? '2026-12-22-rail-plate' : rfid ? '2026-12-22-rfid-install' : '2026-12-22-attachment-install'))
 const edgePath = [process.env.RGV_EDGE_PATH, 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].filter(Boolean).find(existsSync)
 const checks = [], exceptions = [], consoleErrors = [], screenshots = []
 const report = { status: 'failed', generatedAt: new Date().toISOString(), browser: edgePath, checks, exceptions, consoleErrors, screenshots }
@@ -81,6 +82,9 @@ try {
   } else if (lines) {
     const { testLines } = await import('./map-lines-checks.mjs')
     await testLines({ click, check, evaluate, count, wait, waitFor, input, attr, rect, position, shot, send })
+  } else if (translationInsertion) {
+    const { testTranslationInsertion } = await import('./map-editor-translation-insertion-checks.mjs')
+    await testTranslationInsertion({ click, input, key, send, wait, waitFor, check, position, count, attr, rect, shot })
   } else {
   await click('[data-show-tools]')
   await click(railPlate ? '[data-library-id="end-transfer"]' : '[data-library-id="straight"]')

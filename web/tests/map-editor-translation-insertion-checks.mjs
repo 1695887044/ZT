@@ -1,0 +1,40 @@
+export async function testTranslationInsertion({ click, input, key, send, wait, waitFor, check, position, count, attr, rect, shot }) {
+  await click('[data-show-tools]')
+  await input('[data-placement-param="length"]', 1600)
+  await click('.me-svg')
+  await waitFor(async () => await count('.me-track-group') === 1, '放置 1600 mm 测试直轨')
+  await waitFor(async () => await count('[data-library-id="translation"]') === 1, '平移切轨工具')
+  await click('[data-library-id="translation"]')
+
+  const initialTracks = await count('.me-track-group')
+  const initialFreePorts = Number(await attr('.me-canvas-status b', 'textContent'))
+  const longStraight = await rect('[data-module-id="m1"]')
+  check('测试直轨已放置并可命中', Math.max(longStraight.width, longStraight.height) > 1, JSON.stringify(longStraight))
+
+  await input('[data-placement-param="length"]', 1700)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: longStraight.x + longStraight.width / 2, y: longStraight.y + longStraight.height / 2, button: 'none', buttons: 0 })
+  await waitFor(async () => String(await attr('.me-placement-tip', 'innerText')).includes('超出当前插入位置可用长度'), '过长切轨拒绝提示')
+  await position(longStraight.x + longStraight.width / 2, longStraight.y + longStraight.height / 2)
+  check('切轨长度超出直轨时拒绝且不改地图', await count('.me-track-group') === initialTracks && Number(await attr('.me-canvas-status b', 'textContent')) === initialFreePorts, await attr('.readout.error', 'innerText'))
+  await input('[data-placement-param="length"]', 860)
+
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: longStraight.x + longStraight.width / 2, y: longStraight.y + longStraight.height / 2, button: 'none', buttons: 0 })
+  await waitFor(async () => await count('.me-insertion-preview') === 1, '直轨中段插入预览')
+  const previewText = await attr('.me-placement-tip', 'innerText')
+  check('悬停显示 A 线贯通和 B 线空闲的预览说明', previewText.includes('A 线接通') && previewText.includes('B 线两端留空'), previewText)
+  await shot('01-insertion-preview.png')
+
+  await position(longStraight.x + longStraight.width / 2, longStraight.y + longStraight.height / 2)
+  await waitFor(async () => await count('.me-track-group') === initialTracks + 2, '切分直轨并插入平移切轨')
+  const insertedFreePorts = Number(await attr('.me-canvas-status b', 'textContent'))
+  check('插入后原直轨分成前后段，新增 B 线两个空闲端口', insertedFreePorts === initialFreePorts + 2, initialFreePorts + ' -> ' + insertedFreePorts)
+  await shot('02-inserted.png')
+
+  await key('z', 2)
+  await waitFor(async () => await count('.me-track-group') === initialTracks, '撤销插入')
+  check('一次撤销恢复原轨道数量和空闲端口数', Number(await attr('.me-canvas-status b', 'textContent')) === initialFreePorts)
+  await key('y', 2)
+  await waitFor(async () => await count('.me-track-group') === initialTracks + 2, '重做插入')
+  check('重做恢复插入结果和两个 B 线空闲端口', Number(await attr('.me-canvas-status b', 'textContent')) === insertedFreePorts)
+  await shot('03-redone.png')
+}

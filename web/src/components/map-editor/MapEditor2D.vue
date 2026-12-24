@@ -137,6 +137,7 @@
         </p>
         <p v-else-if="rack" class="me-hint">水平销齿直轨，建议按 12 mm 节距设置轨长。试运行时配套小车沿连续直轨往返。</p>
         <p v-else-if="activeVariant" class="me-hint">{{ activeVariant.hint }}。切换变量时接入端口保持不变。</p>
+        <p v-else-if="activeModuleId === 'translation'" class="me-hint" data-translation-insertion-hint>点击直轨中段可拆分插入，A 线保持贯通，B 线端口留空；也可从绿色空闲端口放置。</p>
         <p v-else-if="activeDef.sidePairs" class="me-hint">悬停绿色端口，按 <kbd>Tab</kbd> 切换横移方向。点击端口后落轨。</p>
         <p v-else class="me-hint">可在吸附前设置长度，并指定切轨的接入端口。</p>
       </div>
@@ -438,6 +439,7 @@
       @pointermove="onCanvasPointerMove"
       @pointerup="onCanvasPointerUp"
       @pointercancel="onCanvasPointerCancel"
+      @pointerleave="clearTranslationInsertionHover"
     >
       <defs>
         <pattern id="me-dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -495,7 +497,7 @@
             v-for="layer in trackLayers"
             :key="layer.instance.id"
             class="me-track-group"
-            :class="{ selected: selectedId === layer.instance.id, reference: alignment?.ref?.id === layer.instance.id }"
+            :class="{ selected: selectedId === layer.instance.id, reference: alignment?.ref?.id === layer.instance.id, 'insert-target': insertionPreview?.straightId === layer.instance.id && insertionPreview.status === 'ready' }"
             :data-module-id="layer.instance.id"
             :style="{ '--rail-tone': layer.def?.tone || '#94a3b8' }"
             @pointerdown.stop="onModulePointerDown(layer.instance.id, $event)"
@@ -534,6 +536,18 @@
           </g>
         </g>
 
+        <g v-if="insertionPreview?.paths?.length" class="me-preview me-insertion-preview" aria-hidden="true" pointer-events="none">
+          <g v-for="path in insertionPreview.paths" :key="`insert-preview-${path.id}`">
+            <template v-for="(segment, segmentIndex) in solidSegments(path)" :key="segmentIndex">
+              <polyline class="me-preview-edge" :points="pointsAttr(segment)" />
+              <polyline class="me-preview-body" :points="pointsAttr(segment)" />
+              <polyline class="me-preview-flow" :points="pointsAttr(segment)" />
+            </template>
+          </g>
+        </g>
+        <g v-if="insertionPreview?.branchPorts?.length" class="me-preview-ports me-insertion-preview-ports" aria-hidden="true" pointer-events="none">
+          <circle v-for="port in insertionPreview.branchPorts" :key="port.id" :cx="port.world.x" :cy="port.world.z" :r="7 / scale" />
+        </g>
         <g v-if="activePreview?.paths?.length" class="me-preview" aria-hidden="true" pointer-events="none">
           <path v-if="activePreview.guide" class="me-transfer-guide" :transform="machineTransform(activePreview.instance)" :d="activePreview.guide" />
           <g v-for="path in activePreview.paths" :key="`preview-${path.id}`">
@@ -811,13 +825,19 @@
     <div class="me-canvas-status" :class="{ roomy: size.w >= 720 }"><span class="me-status-dot"></span><b>{{ freePortCount }}</b> 个空闲端口 · {{ rack ? (assembled ? '可往返' : '待接通') : loopStatus }}</div>
 
     <div
-      v-if="!wireState && !resizeState && !pending && !tapToolActive && (autoPickMode || (activeDef && (activePreview || (!selectedModule && freePortCount))))"
+      v-if="!wireState && !resizeState && !pending && !tapToolActive && (insertionPreview || autoPickMode || (activeDef && (activePreview || (!selectedModule && freePortCount))))"
       class="me-placement-tip"
-      :class="{ active: !!activePreview && !activePreview.error, error: !!activePreview?.error, picking: autoPickMode }"
+      :class="{ active: insertionPreview?.status === 'ready' || (!!activePreview && !activePreview.error), error: insertionPreview?.status === 'rejected' || !!activePreview?.error, picking: autoPickMode }"
       role="status"
       aria-live="polite"
     >
-      <template v-if="autoPickMode">
+      <template v-if="insertionPreview?.status === 'rejected'">
+        <b>无法插入：</b>{{ insertionPreview.message }}
+      </template>
+      <template v-else-if="insertionPreview?.status === 'ready'">
+        {{ insertionPreview.message }}<span class="me-dot-sep">·</span>点击直轨确认插入<span class="me-dot-sep">·</span><kbd>Ctrl+Z</kbd> 撤销
+      </template>
+      <template v-else-if="autoPickMode">
         自动闭合点选中：请依次点选两个空闲端口，Tab 保持原生导航
       </template>
       <template v-else-if="activePreview?.error">
@@ -1068,6 +1088,7 @@ import {
   tapRailPointWorld
 } from './mapEditorTapInteraction.js'
 import { updateMapModuleProperties } from './mapEditorProperties.js'
+import { planTranslationInsertion } from './mapEditorInsertion.js'
 import { flipTransferSide, oppositeTransferEntry, resolveEditorPlacement } from './mapEditorPlacement.js'
 
 const props = defineProps({
@@ -1113,6 +1134,8 @@ function setFitGap(enabled) {
   showNotice(enabled ? '请选择缺口一端的绿色端口，悬停可预览补齐长度。' : '点击绿色端口，按指定长度放置直轨。')
 }
 const hoverPortKey = ref(null)
+const insertionHover = ref(null)
+watch(activeLibraryId, () => { insertionHover.value = null })
 // Tab 沿用当前预览的实际接入口，移开后恢复轨道库的选口策略。
 const previewEntryId = ref('')
 watch(hoverPortKey, () => { previewEntryId.value = '' }, { flush: 'sync' })
@@ -1303,6 +1326,9 @@ const paletteHint = computed(() => {
   if (activeLibraryId.value === 'straight' && !fitGap.value) {
     return `已选「${def?.name || ''}」：点击绿色端口放置 ${placementConfig.value.params?.length} mm 直轨。需要补满时，选择「自动补齐缺口」。`
   }
+  if (activeModuleId.value === 'translation') {
+    return '已选「平移切轨」：移到直轨中段查看插入预览，点击确认；也可悬停绿色空闲端口按原方式放置。'
+  }
   if (def?.kind === 'lift') {
     return '已选「载车提升切轨」：沿轨方向默认上位直通，点击空闲端口吸附放置。正常拼装、预览与运行都不会自动升降；升降动作可到「部件库」查看。'
   }
@@ -1423,6 +1449,7 @@ function selectLine(id, keepPlacement = false) {
   cancelResize(false)
   cancelTapDrag(false)
   resetAutoTools()
+  insertionHover.value = null
   hoverPortKey.value = selectedId.value = selectedAttachmentKey.value = null
   pending.value = pendingLengthEdit.value = installation.value = attachmentDrag.value = null
   activeLibraryId.value = 'straight'
@@ -1570,6 +1597,7 @@ function releasePointerFocus(event) {
 
 function chooseLibrary(entry, event) {
   if (unavailable(entry)) return showError(unavailable(entry))
+  insertionHover.value = null
   resetAutoTools()
   cancelTapDrag(false)
   activeLibraryId.value = entry.id
@@ -1712,6 +1740,19 @@ const activePreview = computed(() => {
     gapHint: computedPlacement.gapHint,
     overrun: computedPlacement.overrun,
     variant: activeVariant.value || { key: def.id, label: def.name }
+  }
+})
+
+const insertionPreview = computed(() => {
+  const target = insertionHover.value
+  if (!target || activeModuleId.value !== 'translation' || !placementConfig.value.ok || tapToolActive.value ||
+      pending.value || wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value || !props.active) return null
+  const result = planTranslationInsertion(lineItems.value, target.instanceId, target.point, placementConfig.value.params)
+  return {
+    ...result,
+    straightId: target.instanceId,
+    paths: result.ok ? result.pieces.flatMap((piece) => worldPaths(piece, { physical: true })) : [],
+    branchPorts: result.ok ? worldPorts(result.transfer).filter((port) => port.id === 'b-rear' || port.id === 'b-front') : []
   }
 })
 
@@ -2878,6 +2919,17 @@ function onModulePointerDown(id, event) {
     onCanvasPointerDown(event)
     return
   }
+  const target = lineItems.value.find((instance) => instance.id === id)
+  if (activeModuleId.value === 'translation' && target?.moduleId === 'straight' && placementConfig.value.ok &&
+      !wireState.value && !resizeState.value && !tapDragState.value && !attachmentDrag.value && !autoPickMode.value) {
+    const result = planTranslationInsertion(lineItems.value, id, pointerWorldFromEvent(event), placementConfig.value.params)
+    insertionHover.value = null
+    if (!result.ok) return showError(result.message)
+    if (!commit(result.instances, '直轨中段插入平移切轨')) return
+    selectedId.value = result.transfer.id
+    showNotice('已插入平移切轨：A 线保持贯通，B 线两端留空。按 Ctrl+Z 可撤销。')
+    return
+  }
   selectModule(id)
 }
 
@@ -3479,11 +3531,34 @@ function onCanvasPointerMove(event) {
     return
   }
   if (pending.value) {
+    insertionHover.value = null
     // 未按下的鼠标移动即可定位待放件；它只是临时预览，不触发任何地图/历史写入。
     const pointer = pointerWorldFromEvent(event)
     pending.value.x = pointer.x
     pending.value.z = pointer.z
+    return
   }
+  updateTranslationInsertionHover(event)
+}
+
+function updateTranslationInsertionHover(event) {
+  if (activeModuleId.value !== 'translation' || !placementConfig.value.ok || tapToolActive.value || pending.value ||
+      wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value || autoPickMode.value || !props.active) {
+    insertionHover.value = null
+    return
+  }
+  const element = event.target?.closest?.('[data-module-id]')
+  const instanceId = element?.getAttribute('data-module-id') || ''
+  const instance = lineItems.value.find((item) => item.id === instanceId)
+  if (instance?.moduleId !== 'straight') {
+    insertionHover.value = null
+    return
+  }
+  insertionHover.value = { instanceId, point: pointerWorldFromEvent(event) }
+}
+
+function clearTranslationInsertionHover() {
+  insertionHover.value = null
 }
 
 function finishPan(event, cancelled) {
