@@ -121,3 +121,11 @@ test('Chinese-containing PowerShell scripts launched by cmd or Windows PowerShel
     assert.deepEqual([...readFileSync(rel).subarray(0, 3)], [0xef, 0xbb, 0xbf], rel + ' needs UTF-8 BOM for PowerShell 5.1')
   }
 })
+
+test('runtime data ignore rules must not exclude application C# source files', t => {
+  if (!existsSync('.git')) return t.skip('git checkout metadata not present')
+  const tracked = spawnSync('git', ['ls-files', '--error-unmatch', 'src/RgvCollector/Data/FrameRepository.cs'], { encoding: 'utf8' })
+  assert.equal(tracked.status, 0, 'FrameRepository.cs must be tracked by git')
+  const ignored = spawnSync('git', ['check-ignore', '-q', 'src/RgvCollector/Data/FrameRepository.cs'])
+  assert.equal(ignored.status, 1, 'FrameRepository.cs must not be ignored')
+})

@@ -13,6 +13,10 @@
 
 # Runtime data, captures, and logs
 **/data/
+# 源码 Data 目录中的 C# 文件必须纳入版本管理，仅忽略运行时数据库文件
+!src/RgvCollector/Data/
+src/RgvCollector/Data/*
+!src/RgvCollector/Data/*.cs
 **/logs/
 **/raw/
 **/*.db
