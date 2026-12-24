@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 // 仅装入 platform-browser 自建的隔离浏览器。模拟点表和只读推送，项目保存使用本机隔离后端。
 function mockCollector() {
@@ -47,6 +48,10 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   }
   await files()
   await click('[data-lines-example]')
+  await click('[data-show-tools]')
+  await click('[data-edit-line]')
+  await evaluate('(()=>{const input=document.querySelector("[data-line-delay]");input.value="0.5";input.dispatchEvent(new Event("input",{bubbles:true}))})()')
+  await click('[data-save-line]')
   await simulation()
   await evaluate('window.el=s=>document.querySelector(s);window.change=(s,v)=>{const x=el(s);x.value=v;x.dispatchEvent(new Event(x.tagName==="SELECT"?"change":"input",{bubbles:true}))};window.btn=t=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===t).click()')
   const input=async(s,v)=>{await evaluate('change('+JSON.stringify(s)+','+JSON.stringify(v)+')');await wait(60)}
@@ -74,7 +79,8 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   await target('module:m19');await drive('axis');await point('value',1,0)
   await click('[data-motion-apply]');await show('el(".motion-dialog .error")?.innerText.includes("起点")')
   await input('.calibration label:first-child input',0);await input('.calibration label:last-child input',250)
-  await input('[data-motion-delay]',0.5);await shot('bindings')
+  check('部件运行属性不再修改线路延时',await evaluate('!el("[data-motion-delay]")'))
+  await shot('bindings')
   await target('module:m17');await drive('switch');await point('home',1,1);await point('end',1,2)
   await viewport(390);await wait(300)
   check('窄屏开关量配置可用',await evaluate('el(".motion-dialog").scrollWidth<=el(".motion-dialog").clientWidth+1'))
@@ -83,7 +89,7 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   await liveState('waiting');await evaluate('window.pauseFeed=false');await liveState('valid')
   check('收到有效反馈后独立标注采样时间及画面延时',await evaluate('!!el("[data-live-status].ok") && el("[data-live-time]").innerText.includes(":") && el("[data-display-delay]").innerText.includes("0.5")'))
   await panel('读卡 RF-01');await panel('反馈 50%');await panel('起点到位')
-  check('只读直播同时接收 PLC 和车报文',await evaluate('el("[data-play-delay]").value==="0.5" && !!el(".demo-canvas canvas")'))
+  check('只读直播同时接收 PLC 和车报文',await evaluate('!el("[data-play-delay]") && el("[data-live-delay]").textContent.includes("0.5") && !!el(".demo-canvas canvas")'))
   await wait(1100);await shot('live')
   await evaluate('window.motionValues=[250,0,1]');await panel('终点到位');await panel('反馈 100%')
   await evaluate('window.motionValues=[250,1,1]');await panel('互斥信号冲突')
@@ -103,12 +109,25 @@ export async function checkMotion({ send, show, evaluate, click, shot, check, or
   await evaluate('el("dialog form").requestSubmit()');await show('el(".design-bar strong")?.innerText==="运行绑定"')
   const get=url=>fetch(origin+'/api/twin/'+url).then(r=>r.json())
   const project=(await get('projects')).find(p=>p.name==='数据测试')
-  const saved=(await get('designs/'+project.designs[0].id)).document.motion
-  check('方案回读保留三项独立绑定和延时',Object.values(saved.lineDelays).includes(.5) && Object.keys(saved.bindings).length===3)
+  const saved=(await get('designs/'+project.designs[0].id)).document
+  check('方案回读保留三项独立绑定和延时',saved.map.lines[0].liveDelay===.5 && Object.keys(saved.motion.bindings).length===3)
   await click('[data-live-motion]');await panel('本项目未在采集')
   check('未采集的另一个项目不会使用同名数据',await evaluate('!el("[data-feedback]")'))
   await shot('inactive')
-  await evaluate('btn("返回地图")');await files();await click('[data-motion-example]');await simulation();await click('[data-manual-motion]')
+  await evaluate('btn("返回地图")')
+  await show('!!el("[data-show-tools]")?.offsetWidth')
+  if (!await evaluate('el("[data-show-tools]").getAttribute("aria-pressed")==="true"')) await click('[data-show-tools]')
+  await click('[data-edit-line]')
+  await input('[data-line-delay]',1.2)
+  await click('[data-save-line]')
+  await show('!!el(".design-bar .dirty")')
+  await evaluate('btn("保存方案")')
+  await show('!!el(".design-bar .saved")')
+  const changed=(await get('designs/'+project.designs[0].id)).document
+  saved.map.lines[0].liveDelay=1.2
+  assert.deepEqual(changed,saved)
+  check('只改延时再保存，三项运行绑定和其余方案内容完整保留',true)
+  await files();await click('[data-motion-example]');await simulation();await click('[data-manual-motion]')
   await show('document.querySelectorAll(".tags button").length===7')
   // 仅最后的手动读卡使用测试时钟，给软件 WebGL 留出渲染中间位置的时间。
   // 前面的只读采集、停推过期与断线检查始终使用真实时钟。

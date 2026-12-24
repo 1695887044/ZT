@@ -31,7 +31,7 @@ public static class MacAddress
         var hex = new StringBuilder(12);
         foreach (var ch in value.Trim())
         {
-            if (Uri.IsHexDigit(ch)) { if (hex.Length < 12) hex.Append(char.ToUpperInvariant(ch)); }
+            if (Uri.IsHexDigit(ch)) { if (hex.Length >= 12) return ""; hex.Append(char.ToUpperInvariant(ch)); }
             else if (ch is '-' or ':' or '.' or ' ') continue;
             else return "";
         }

@@ -14,7 +14,7 @@ function changeDelay(input) {
     input.value=props.delay
     return
   }
-  setDelay(input.valueAsNumber,props.line?.id)
+  setDelay(input.valueAsNumber)
 }
 const choices=computed(()=>{
   const rows=groupMotionTargets(targets.value)
@@ -40,10 +40,10 @@ function input(owner,f,v){ values.value[f.id]=v;manual(owner,f,v) }
       <div class="tags"><button class="btn small" data-case-pause @click="casePaused=!casePaused">{{casePaused?'继续':'暂停'}}</button><button class="btn small" data-case-restart @click="seekCase(0,false)">从头播放</button></div>
       <div class="heading" v-if="receivedTag"><span>最新模拟读卡 · 主线</span><b data-case-tag>{{receivedTag}}</b></div>
     </template>
-    <label v-if="source==='case'||line" class="time">{{source==='case'?'案例延时':line.name+' 延时'}}（秒）<input :aria-label="(source==='case'?'案例延时':'线路延时')+'（左侧面板）'" :value="delay" data-play-delay type="number" min="0" :max="maxDelay" step="0.1" @change="changeDelay($event.target)"></label>
+    <label v-if="source==='case'" class="time">案例延时（秒）<input aria-label="案例延时（左侧面板）" :value="delay" data-play-delay type="number" min="0" :max="maxDelay" step="0.1" @change="changeDelay($event.target)"></label>
     <p v-if="delayError" role="alert" class="warn">{{delayError}}</p>
     <p v-if="source==='case'">{{delay?'对比最新卡号与下方画面读数。卡间位置由先后两次读卡估算。':'当前显示最新读卡位置。改为 3 秒可观察卡间插值。'}}</p>
-    <p v-else-if="line">{{ delay ? '本线画面延后 '+delay+' 秒，实时报警不延时。' : '显示最新确认位置。' }}</p>
+    <p v-else-if="line">实时报警不延时。请在「地图编辑 → 当前线路 → 设置」调整直播延时。</p>
     <p v-if="status" role="status" class="warn">{{ status }}</p>
     <template v-if="source==='manual'">
       <label>调试部件<select :value="target?.id" :class="{ mismatch: target?.issue }" @change="manualSelection=$event.target.value" data-test-target><option v-for="t in choices" :key="t.id" :value="t.id" :class="{ mismatch: t.issue }">{{ t.label }}</option></select></label>

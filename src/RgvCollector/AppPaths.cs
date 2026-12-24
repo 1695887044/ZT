@@ -26,6 +26,7 @@ public sealed class AppPaths
     public string TemplateDraftsFile => Path.Combine(ConfigDir, "template-drafts.json");
     public string DevicesFile => Path.Combine(ConfigDir, "devices.json");
     public string DeviceIdentitiesFile => Path.Combine(ConfigDir, "device-identities.json");
+    public string DeviceProfilesFile => Path.Combine(ConfigDir, "device-profiles.json");
     public string AssistantCommandsFile => Path.Combine(ConfigDir, "assistant-commands.json");
     public string DbPath => Path.Combine(DataDir, "frames.db");
 

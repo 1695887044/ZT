@@ -60,7 +60,9 @@ export async function checkCase({send,show,evaluate,click,shot,check,origin,home
   check('模拟数据不进入现场直播，也不切换后台任务',!requests.includes('/ws') && initial.run===(await get('collection')).run && !await evaluate('!!el("[data-feedback]")'))
   await click('[data-case-motion]');await delay(1.5);await show('!!el(".dirty")')
   await evaluate('btn("保存方案")');await show('!!el(".saved")')
-  check('保存新延时后回读成功',(await data()).document.motion.delay===1.5)
+  const updated = (await data()).document
+  check('回放延时独立保存，不改变各线直播延时', updated.motion.delay===1.5 &&
+    updated.map.lines.every((line,i)=>line.liveDelay===saved.document.map.lines[i].liveDelay))
   await evaluate('btn("试运行当前拼装")');await show('el("[data-running-lines]")?.dataset.runningLines==="2"')
   check('仍可独立试运行两条线路',true)
 }

@@ -9,7 +9,7 @@ import { liveFeedback, makeHistory, pointKey, evaluate } from '../src/motion/tim
 import { tagMap, locate, targetsFor } from '../src/motion/route.js'
 import { applyFeedbackFrame } from '../src/motion/scene.js'
 import { createVehicleFrames } from '../src/components/payloads/vehicleFrames.js'
-import { blankDesign, normalizeDocument } from '../src/twin/designDocument.js'
+import { blankDesign, normalizeDocument, projectFile, readFile } from '../src/twin/designDocument.js'
 import { planLineRuns, createLineExample } from '../src/components/track-models/lineRoutes.js'
 import { PARTS_CATALOG } from '../src/parts-library/catalog.js'
 import { MM } from '../src/components/track-models/railProfile.js'
@@ -62,6 +62,8 @@ test('只绑定 RFID 即可保存并回读；旧方案格式保持原样',()=>{
 })
 test('双线直播共用一个采样点仍按线路取值，实时报警和反馈时间不延后', t => {
   const { instances, lines } = createLineExample()
+  lines[0].liveDelay = 1
+  lines[1].liveDelay = 0
   const plans = planLineRuns(instances, lines)
   const [a, b] = lines.map(line => line.id)
   const point = plc('占用')
@@ -94,7 +96,8 @@ test('双线直播共用一个采样点仍按线路取值，实时报警和反�
   const sample = value => push({ type: 'device', device: { key: 'plc:table', connected: true,
     plc: { variables: [{ name: point.variable, value, updatedAt: now, quality: 'Good' }] } } })
   sample(0)
-  engine.setDelay(0, b)
+  engine.setDelay(3) // 直播模式拒绝切换案例延时。
+  assert.equal(config.value.delay, 1)
   const values = () => Object.fromEntries(engine.frame().map(r => [r.target.lineId, r.value]))
   assert.deepEqual(values(), { [a]: undefined, [b]: false })
   now += 1500
@@ -103,13 +106,41 @@ test('双线直播共用一个采样点仍按线路取值，实时报警和反�
   assert.equal(engine.readAt(point, a).value, 0)
   assert.equal(engine.readAt(point).value, 1)
   assert.equal(engine.live.value.updatedAt, now)
-  engine.setDelay(2.5, a)
-  engine.setDelay(61, b)
-  engine.setDelay(1, 'unknown')
-  assert.deepEqual(config.value.lineDelays, { [a]: 2.5, [b]: 0 })
-  assert.deepEqual(normalizeDocument({ ...blankDesign(), motion: config.value }).motion.lineDelays, config.value.lineDelays)
+  assert.equal(config.value.lineDelays, undefined)
   for (const invalid of [null, [], { [a]: -1 }, { [b]: 61 }, { [a]: '2' }])
     assert.throws(() => validateMotion({ ...emptyMotion(), lineDelays: invalid }), /线路延时/)
+})
+
+test('逐线迁移旧延时，零值优先，独立地图与项目往返不携带失效线路或串用案例延时', () => {
+  const doc = blankDesign()
+  doc.map.lines = createLineExample().lines
+  const [a,b] = doc.map.lines
+  doc.motion = { delay: 3, bindings: {}, lineDelays: { [a.id]: 2.5, deleted: 7 } }
+  const zero = normalizeDocument({ ...doc, motion:emptyMotion() })
+  zero.motion.delay = 1.5
+  assert.deepEqual(normalizeDocument(zero).map.lines.map(l=>l.liveDelay), [0,0])
+  const before = structuredClone(doc)
+  const migrated = normalizeDocument(doc)
+  assert.deepEqual(doc, before)
+  assert.deepEqual(migrated.map.lines.map(l => l.liveDelay), [2.5,3])
+  assert.deepEqual(migrated.motion, { delay:3, bindings:{} })
+  assert.deepEqual(normalizeDocument(migrated), migrated)
+  b.liveDelay = 0
+  doc.motion.lineDelays[b.id] = 1
+  const project = projectFile({ name:'测试', liveDelay:10, designs:[{ name:'双线',document:doc }] })
+  assert.ok(!Object.hasOwn(project, 'liveDelay'))
+  const copy = readFile(JSON.stringify(project),'rgv-project').designs[0].document
+  copy.motion.delay = 6
+  assert.deepEqual(normalizeDocument(copy).map.lines.map(l=>l.liveDelay), [2.5,0])
+  const single = readFile(JSON.stringify(copy.map),'rgv-design','双线.map.json')
+  assert.deepEqual(single.document.map.lines, copy.map.lines)
+  assert.ok(!single.document.motion)
+  for (const invalid of [null,-1,61,Infinity,NaN,'2',false]) {
+    a.liveDelay = invalid
+    assert.throws(()=>normalizeDocument(doc), /直播延时/)
+  }
+  a.liveDelay = 60
+  assert.equal(normalizeDocument(doc).map.lines[0].liveDelay,60)
 })
 
 test('连续反馈可反向标定，恒值心跳不会使后续变化提前移动',()=>{

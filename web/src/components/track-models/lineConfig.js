@@ -1,3 +1,4 @@
+import { LineProperties } from '../../twin/properties.js'
 import { FRICTION_PLATE, PIN_RACK_PLATE } from './railPlates.js'
 import { listParts, VEHICLE_MARK_KINDS } from '../../parts-library/catalog.js'
 
@@ -28,9 +29,23 @@ export function vehiclePart(car, plateId) {
   if (!part) throw Error('小车 ' + car.id + ' 的型号不在部件库中')
   return part
 }
-export function bindVehicle(id, partId) {
+// 工程文件只允许保存只读设备键，拒绝夹带网络地址、运行数据或控制配置。
+function sourceFields(source) {
+  if (source === undefined) return {}
+  const key = source?.deviceKey
+  if (typeof key !== 'string' || !key.trim() || key.length > 256 || /[\u0000-\u001f\u007f]/.test(key) ||
+    Array.isArray(source) || Object.keys(source).some(k => k !== 'deviceKey')) throw Error('小车现场来源无效，请仅填写设备键')
+  return { liveSource: { deviceKey: key.trim() } }
+}
+export function bindVehicle(id, partId, liveSource) {
   const part = vehiclePart({ id, partId })
-  return { id, partId: part.id, driveType: part.vehicle.driveType }
+  return { id, partId: part.id, driveType: part.vehicle.driveType, ...sourceFields(liveSource) }
+}
+export function editVehicle(previous, car, plateId) {
+  if (!previous || vehiclePart(previous, plateId).id !== car.partId)
+    return bindVehicle(car.id, car.partId, car.liveSource)
+  const { liveSource, ...design } = previous
+  return { ...design, ...sourceFields(car.liveSource) }
 }
 // 方案可以收窄允许运行的车型。新增关联只记录选型意向，不能改变部件库的驱动及接入级别。
 export function modelFitIssue(part, plateId) {
@@ -138,14 +153,14 @@ export function normalizeLines(lines) {
     if (!Array.isArray(entries) || !entries.length) throw new Error(name + ' 至少需要一辆小车')
     const vehicles = Array.from(entries, car => {
       if (car && Object.hasOwn(car, 'partId')) {
-        const bound = bindVehicle(unique(car.id, cars, '小车编号'), car.partId)
+        const bound = bindVehicle(unique(car.id, cars, '小车编号'), car.partId, car.liveSource)
         if (car.driveType !== bound.driveType) throw Error(bound.id + ' 的驱动与部件库车型不一致')
         return bound
       }
       if (!car || car.driveType !== plateId) throw new Error(name + ' 只能使用' + driveName(plateId) + '小车')
-      return { id: unique(car.id, cars, '小车编号'), driveType: plateId }
+      return { id: unique(car.id, cars, '小车编号'), driveType: plateId, ...sourceFields(car.liveSource) }
     })
-    return { id, name, plateId, ...(vehicles.length === 1 ? { vehicle: vehicles[0] } : { vehicles }) }
+    return { id, ...new LineProperties({ name, plateId, liveDelay: line.liveDelay }), ...(vehicles.length === 1 ? { vehicle: vehicles[0] } : { vehicles }) }
   })
 }
 

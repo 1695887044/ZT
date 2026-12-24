@@ -1020,13 +1020,14 @@ import TrackVariantPicker from '../track-models/TrackVariantPicker.vue'
 import { changeTrackVariant } from './trackVariants.js'
 import SignReference from '../signs/SignReference.vue'
 import { mapSnapshot, restoreDeviceSigns } from '../../twin/planSignSession.js'
+import { LineProperties } from '../../twin/properties.js'
 import LinePanel from './LinePanel.vue'
 import { planAlignment } from './straightAlignment.js'
 import { rackShuttleRoute, createLineExample } from '../track-models/lineRoutes.js'
 import { motionExample } from '../../motion/example.js'
 import { motion, payloads, dirty, createDrawingProject } from '../../twin/editorSession.js'
 import { pruneMapPayloads } from '../payloads/mountSettings.js'
-import { newLine, lineOf, normalizeLines, bindLineModules, compatibilityError, lineVehicles, bindVehicle, vehiclePart, vehicleMarks, vehicleIssue, DEFAULT_VEHICLE_LINKS, normalizeVehicleLinks } from '../track-models/lineConfig.js'
+import { newLine, lineOf, normalizeLines, bindLineModules, compatibilityError, lineVehicles, bindVehicle, editVehicle, vehiclePart, vehicleMarks, vehicleIssue, DEFAULT_VEHICLE_LINKS, normalizeVehicleLinks } from '../track-models/lineConfig.js'
 import { editLines, activeLineId, editSigns, editVehicleLinks, editHistory as history, keepMapBindings, retainedVehicleLines } from './mapDocumentStore.js'
 import { retainedMounts } from '../signs/signRegistry.js'
 import { emptySigns, keepTargets, signTargets, markerKey } from '../signs/signModel.js'
@@ -1422,12 +1423,9 @@ function saveVehicles(id, cars) {
   const line = editLines.value.find(l => l.id === id)
   if (!line) return false
   const previous = new Map(lineVehicles(line).map(car => [car.id, car]))
-  const vehicles = cars.map(car => {
-    const old = previous.get(car.id)
-    return old && vehiclePart(old, line.plateId).id === car.partId ? old : bindVehicle(car.id, car.partId)
-  })
+  const vehicles = cars.map(car => editVehicle(previous.get(car.id), car, line.plateId))
   if (JSON.stringify(lineVehicles(line)) === JSON.stringify(vehicles)) return true
-  const lines = editLines.value.map(l => l === line ? { id, name:l.name, plateId:l.plateId, vehicles } : l)
+  const lines = editLines.value.map(l => l === line ? { id, ...new LineProperties(l), vehicles } : l)
   if (!commitDocument(props.modelValue, '修改本线小车', editSigns.value, lines)) return false
   showNotice(line.name + ' 已更新，共 ' + cars.length + ' 辆车。')
   return true
@@ -1464,21 +1462,30 @@ function selectLine(id, keepPlacement = false) {
     if (props.active && !lineItems.value.length && !pending.value) armPending(undefined, true)
   })
 }
-function changeLine({ action, name, plateId, partId }) {
+function changeLine({ action, name, plateId, partId, liveDelay }) {
   const current = activeLine.value
   const lines = editLines.value
   if (action === 'add') {
     const line = newLine(lines, plateId, name, partId)
+    line.liveDelay = liveDelay ?? 0
     commitDocument(props.modelValue, '新增线路', editSigns.value, [...lines, line], line.id)
   } else if (action === 'remove' && lines.length > 1) {
     const remaining = lines.filter(line => line !== current)
     commitDocument(props.modelValue.filter(item => !inLine(item)), '移除线路', editSigns.value, remaining, remaining[0].id)
   } else if (action === 'edit') {
-    if (current.plateId === plateId && current.name === name) return
+    liveDelay ??= current.liveDelay ?? 0
+    if (current.plateId === plateId && current.name === name) {
+      if ((current.liveDelay ?? 0) === liveDelay) return
+      // 仅修改画面时间，保留现有几何、未完成的点位绑定和负载配置。
+      history.value = pushMapHistory(history.value, snapshot(), '修改直播延时')
+      editLines.value = lines.map(line => line === current ? { ...line, liveDelay } : line)
+      showNotice(current.name + ' 直播延时已设为 ' + liveDelay + ' 秒，请保存方案。')
+      return
+    }
     if (lineItems.value.length && current.plateId !== plateId) return showError('已有轨道的线路不能直接变更板型。')
     const vehicles = current.plateId === plateId ? lineVehicles(current)
-      : lineVehicles(current).map(car => bindVehicle(car.id, vehiclePart(car, current.plateId).id))
-    const edited = { id: current.id, name, plateId, vehicles }
+      : lineVehicles(current).map(car => bindVehicle(car.id, vehiclePart(car, current.plateId).id, car.liveSource))
+    const edited = { id: current.id, name, plateId, liveDelay, vehicles }
     if (commitDocument(props.modelValue, '修改线路', editSigns.value, lines.map(line => line === current ? edited : line), edited.id)) {
       const blocked = vehicles.filter(car => vehicleIssue(car, plateId, editVehicleLinks.value))
       if (blocked.length) showError('已保留原车型，' + blocked.map(car => car.id).join('、') + ' 暂不能在本线运行。请在小车管理中核对。')
@@ -3205,6 +3212,7 @@ function downloadMap() {
 
 function loadMotionExample() {
   const { instances, lines } = motionExample()
+  for (const line of lines) line.liveDelay = 2
   if (!loadDocument(instances, '加载 RFID 定位示例', emptySigns(), lines)) return
   motion.value = { delay: 2, bindings: {} }
   ioOpen.value = false

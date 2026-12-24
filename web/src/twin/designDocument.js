@@ -1,3 +1,4 @@
+import { ProjectProperties } from './properties.js'
 import { parseMap, serializeMap } from '../components/track-models/trackRegistry.js'
 import { newLine, bindLineModules } from '../components/track-models/lineConfig.js'
 import { emptySigns } from '../components/signs/signModel.js'
@@ -32,6 +33,14 @@ export function readDocument(doc) {
   validateMountSettings(p, lines)
   // 旧版整车载货点保留在原键下，直到用户明确选定接收它的负载。
   const motion = doc.motion === undefined ? undefined : copy(validateMotion(doc.motion, { allowLegacyCargo: true }))
+  // 只迁移解析后的副本。旧逐线配置优先于整场延时，显式 0 不回退。
+  if (motion) {
+    for (const line of lines) {
+      const legacy = motion.lineDelays && Object.hasOwn(motion.lineDelays, line.id)
+      line.liveDelay ??= legacy ? motion.lineDelays[line.id] : motion.delay
+    }
+    delete motion.lineDelays
+  }
   const equipment = doc.equipment === undefined ? undefined : readEquipment(doc.equipment)
   const hoists = doc.hoists === undefined ? undefined : readHoists(doc.hoists)
   return { ...(equipment && { equipment }), ...(hoists && { hoists }), instances, lines,
@@ -47,9 +56,9 @@ export function normalizeDocument(doc) {
 export function designFile({ name, document }) {
   return { kind: 'rgv-design', format: 1, name, document: normalizeDocument(document) }
 }
-export function projectFile({ name, code, customer, site, note, designs }) {
-  return { kind: 'rgv-project', format: 1, name, code, customer, site, note,
-    designs: designs.map(d => ({ name: d.name, document: normalizeDocument(d.document) })) }
+export function projectFile(project) {
+  return { kind: 'rgv-project', format: 1, ...new ProjectProperties(project),
+    designs: project.designs.map(d => ({ name: d.name, document: normalizeDocument(d.document) })) }
 }
 // 从图纸生成独立项目。仿真速度取平台默认值，永不复制编辑中的现场配置。
 export function drawingProject({ project, revision }, map) {

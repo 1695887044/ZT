@@ -220,6 +220,26 @@ public static class ApiEndpoints
         /* ================= 设备与帧 ================= */
 
         app.MapGet("/api/devices", (ProjectRequest scope) => Results.Ok(scope.Edit == scope.Run.Project ? scope.Run.Devices.GetSnapshots() : []));
+        static IResult ProfileUnavailable(string error) => Results.Json(new { error }, statusCode: 503);
+        app.MapGet("/api/device-profiles", (ProjectRequest scope) =>
+            scope.Run.Project.Config.ProfileLoadError is string error ? ProfileUnavailable(error) :
+            Results.Ok(VehicleSemanticProjection.Profiles(scope.Run.Project.Config, scope.Run.Devices)));
+        app.MapPut("/api/device-profiles/{deviceKey}", (ProjectRequest scope, string deviceKey, DeviceProfileEdit body) =>
+        {
+            if (scope.Run.Project.Config.ProfileLoadError is string error) return ProfileUnavailable(error);
+            try { return Results.Ok(scope.Run.Project.Config.SaveProfile(deviceKey, body)); }
+            catch (KeyNotFoundException ex) { return Results.NotFound(new { error = ex.Message }); }
+            catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+            catch (ProfileConflict ex) { return Results.Conflict(new { error = ex.Message }); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                app.Logger.LogError(ex, "保存设备档案失败");
+                return Results.Problem("设备档案写入失败，原档案已保留。");
+            }
+        });
+        app.MapGet("/api/vehicle-states", (ProjectRequest scope) =>
+            scope.Run.Project.Config.ProfileLoadError is string error ? ProfileUnavailable(error) :
+            Results.Ok(VehicleSemanticProjection.States(scope.Run.Project.Config, scope.Run.Devices)));
         app.MapGet("/api/plc", (ProjectRequest scope) => Results.Ok(new { projectId = scope.Run.Project.Id, status = scope.Run.Plc.Status, devices = scope.Run.Plc.Devices }));
         app.MapGet("/api/plc/config", (ProjectRequest scope) => scope.Run.Plc.Configuration(scope.Scoped ? scope.Edit.Saved : null));
         app.MapPost("/api/plc/preview", (ProjectRequest scope, JsonElement body) => scope.Run.Plc.Preview(body));

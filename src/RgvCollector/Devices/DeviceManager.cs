@@ -17,21 +17,23 @@ public sealed class DeviceManager
     private sealed class DeviceRuntime
     {
         public string Key { get; set; } = "";
+        public string ProfileKey { get; set; } = "";
         public string RemoteIp { get; set; } = "";
         public string Mac { get; set; } = "";
         public HashSet<long> Connections { get; } = new();
-        /// <summary>当前挂在它上面的连接的网卡 MAC（connId → mac），用于发现「同一身份多个 MAC 同时在线」。</summary>
-        public Dictionary<long, string> ConnectionMacs { get; } = new();
+        public long? AnonymousOwner { get; set; }
         public long? ConnectedSince { get; set; }
         public long LastFrameAt { get; set; }
         public long FrameCount { get; set; }
         public long StateVersion { get; set; }
         public long SessionVersion { get; set; }
         public ParsedFrame? LatestFrame { get; set; }
+        public Dictionary<(string Template, string Direction), ParsedFrame> Samples { get; } = new();
         public string ProtocolId { get; set; } = "";
         public bool Online { get; set; }
         /// <summary>身份归属异常提示（空 = 正常），由人工确认后再处理。</summary>
-        public string IdentityConflict { get; set; } = "";
+        public Dictionary<long, string> Conflicts { get; } = new();
+        public string IdentityConflict => Conflicts.Values.FirstOrDefault() ?? "";
     }
 
     private readonly ConfigStore _config;
@@ -69,6 +71,24 @@ public sealed class DeviceManager
         }
     }
 
+    // 在线 WebSocket 快照刻意省略报文。只读投影按模板取本会话最新一帧，避免上、下行互相覆盖。
+    internal Dictionary<string, VehicleSample> VehicleSamples()
+    {
+        lock (_gate)
+        {
+            // 临时档案补录 MAC 后，旧的 IP 监控记录可能还在，新连接已经按档案键分组。
+            return _devices.Values.GroupBy(rt => rt.ProfileKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group =>
+                {
+                    var rt = group.MaxBy(item => (item.Online, item.StateVersion))!;
+                    var snapshot = BuildSnapshot(rt);
+                    if (group.Count(item => item.Online) > 1)
+                        snapshot.IdentityConflict = "同一档案对应多个在线设备，请复核。";
+                    return new VehicleSample(snapshot, rt.Samples.Values.OrderByDescending(f => f.Timestamp).ToArray());
+                }, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
     public DeviceSnapshot? GetSnapshot(string key)
     {
         if (PlcMonitor.IsPlc(key)) return _plc.Find(key);
@@ -86,12 +106,14 @@ public sealed class DeviceManager
         {
             if (_devices.TryGetValue(key, out var rt) && rt.Connections.Remove(conn.Id))
             {
-                rt.ConnectionMacs.Remove(conn.Id);
                 if (rt.Connections.Count == 0)
                 {
+                    if (rt.Conflicts.Count == 0 && rt.LastFrameAt > 0 && _config.FindProfile(rt.ProfileKey) != null)
+                        FlushObservation(rt);
                     rt.Online = false;
                     rt.ConnectedSince = null;
                 }
+                else rt.Conflicts.Remove(conn.Id);
                 BroadcastDevice(rt);
             }
         }
@@ -112,8 +134,8 @@ public sealed class DeviceManager
                 rt = new DeviceRuntime { Key = key, ConnectedSince = nowMs };
                 _devices[key] = rt;
             }
+            StartSession(rt, key);
             rt.Connections.Add(conn.Id);
-            rt.ConnectionMacs[conn.Id] = conn.Mac;
             if (rt.ConnectedSince == null) rt.ConnectedSince = nowMs;
             rt.RemoteIp = conn.RemoteIp;
             if (!string.IsNullOrEmpty(conn.Mac)) rt.Mac = conn.Mac;
@@ -121,6 +143,27 @@ public sealed class DeviceManager
             if (string.IsNullOrEmpty(rt.ProtocolId))
                 rt.ProtocolId = _protocols.ResolveProfile(conn.ProtocolId, _config.Service.DefaultProtocolId).Id;
             BroadcastDevice(rt);
+        }
+    }
+
+    private static void StartSession(DeviceRuntime rt, string profileKey)
+    {
+        if (rt.Online) return;
+        rt.ProfileKey = profileKey;
+        rt.AnonymousOwner = null;
+        rt.Conflicts.Clear();
+        rt.Mac = "";
+        rt.LatestFrame = null;
+        rt.Samples.Clear();
+        rt.LastFrameAt = 0;
+    }
+
+    private void FlushObservation(DeviceRuntime rt)
+    {
+        try { _config.ObserveDevice(rt.ProfileKey, rt.RemoteIp, rt.LastFrameAt, flush: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "设备 {Key} 档案写入失败，继续采集", rt.Key);
         }
     }
 
@@ -156,6 +199,14 @@ public sealed class DeviceManager
 
         var ipBinding = _config.FindBinding(conn.RemoteIp);
         var knownKey = conn.DeviceKey ?? "";
+        // 未识别连接的坏帧不可信。保留诊断记录，下一帧仍可按有效车号识别。
+        if (knownKey.Length == 0 && (parsed.CrcStatus == "fail" || parsed.Errors.Count > 0))
+        {
+            parsed.DeviceKey = "unknown-" + conn.RemoteIp;
+            if (cfg.History.Enabled) _repo.Insert(parsed);
+            _raw.Enqueue(parsed.DeviceKey, nowMs, parsed.RawHex);
+            return;
+        }
 
         // 身份字段值（小车ID / 设备ID）：优先用该逻辑设备的绑定，其次 IP 绑定，最后全局配置
         string IdOf(ProtocolProfile p, DeviceBinding? bound)
@@ -192,15 +243,22 @@ public sealed class DeviceManager
             }
         }
 
-        // 已是逻辑设备（MAC 认出）就沿用它的别名；否则用身份字段值（或已有别名归属 / IP）识别
-        string key;
-        if (knownKey.Length > 0) key = knownKey;
-        else if (idText.Length > 0)
+        // 默认协议的“序列号”是递增报文计数器。只采用明确命名的硬件字段。
+        string Hardware(string name, string localized)
         {
-            var byAlias = _config.FindKeyByAlias(idText);
-            key = byAlias.Length > 0 ? byAlias : idText;
+            var value = FrameParser.ExtractFieldValue(parsed.Fields, name);
+            return value.Length > 0 ? value : FrameParser.ExtractFieldValue(parsed.Fields, localized);
         }
-        else key = conn.RemoteIp;
+        var uuid = Hardware("hardwareUuid", "硬件UUID");
+        var serial = Hardware("serialNumber", "设备序列号");
+        var conflict = "";
+        var key = knownKey;
+        var valid = parsed.CrcStatus != "fail" && parsed.Errors.Count == 0;
+        try { if (knownKey.Length == 0 && valid) key = _config.ResolveHardware(uuid, serial, conn.Mac, idText, ""); }
+        catch (Exception ex) when (ex is ProfileConflict or ArgumentException) { conflict = ex.Message; }
+        var anonymous = idText.Length == 0 && uuid.Length == 0 && serial.Length == 0 && conn.Mac.Length == 0;
+        if (key.Length == 0)
+            key = idText.Length > 0 ? idText : anonymous ? conn.RemoteIp : "dev-" + Guid.NewGuid().ToString("N");
 
         // 主动轮询和被动上报有独立的命名空间，禁止 TCP 帧覆盖 PLC 快照。
         if (PlcMonitor.IsPlc(key)) key = "tcp:" + key;
@@ -210,66 +268,58 @@ public sealed class DeviceManager
 
         lock (_gate)
         {
-            if (!string.IsNullOrEmpty(conn.DeviceKey) &&
-                !string.Equals(conn.DeviceKey, key, StringComparison.OrdinalIgnoreCase) &&
-                _devices.TryGetValue(conn.DeviceKey!, out var oldRt))
-            {
-                oldRt.Connections.Remove(conn.Id);
-                oldRt.ConnectionMacs.Remove(conn.Id);
-                if (oldRt.Connections.Count == 0)
-                {
-                    oldRt.Online = false;
-                    oldRt.ConnectedSince = null;
-                }
-                BroadcastDevice(oldRt);
-            }
-
             if (!_devices.TryGetValue(key, out var rt))
             {
                 rt = new DeviceRuntime { Key = key, ConnectedSince = nowMs };
                 _devices[key] = rt;
             }
+            // 老配置仍可按 IP 分组监控。没有稳定线索时每次新会话分配独立档案，防止同 IP 换车继承车型。
+            if (!rt.Online)
+            {
+                var temporary = anonymous && key == conn.RemoteIp;
+                StartSession(rt, temporary ? "dev-" + Guid.NewGuid().ToString("N") : key);
+                if (temporary) rt.AnonymousOwner = conn.Id;
+            }
+            if (rt.AnonymousOwner is long owner && owner != conn.Id)
+                conflict = "同一 IP 存在多个无硬件标识的连接，无法确认设备归属。";
             rt.Connections.Add(conn.Id);
             if (rt.Connections.Count == 1) rt.ConnectedSince ??= nowMs;
             conn.DeviceKey = key;
-            rt.ConnectionMacs[conn.Id] = conn.Mac;
             rt.RemoteIp = conn.RemoteIp;
             if (!string.IsNullOrEmpty(conn.Mac)) rt.Mac = conn.Mac;
             rt.LastFrameAt = nowMs;
             rt.FrameCount++;
+            if (rt.ProtocolId != profile.Id) rt.Samples.Clear();
             rt.ProtocolId = profile.Id;
             rt.Online = true;
             rt.LatestFrame = parsed;
 
             // 学习身份对应关系：别名（小车ID/设备ID）↔ 逻辑设备、MAC ↔ 逻辑设备
             // 归属异常只记录提示、不自动改写，留给人工确认
-            var conflict = "";
-            if (idText.Length > 0)
+            if (conflict.Length == 0 && valid)
             {
-                var owner = _config.FindKeyByAlias(idText);
-                if (owner.Length > 0 && !string.Equals(owner, key, StringComparison.OrdinalIgnoreCase))
-                    conflict = $"身份冲突：身份值「{idText}」已归属设备 {owner}，本连接按 {key} 计";
-                else
-                    _config.LearnAlias(key, idText);
-            }
-            if (conflict.Length == 0 && conn.Mac.Length > 0)
-            {
-                var macOwner = _config.FindKeyByMac(conn.Mac);
-                if (macOwner.Length == 0)
+                try
                 {
-                    var otherMacs = rt.ConnectionMacs
-                        .Where(kv => kv.Key != conn.Id && !string.IsNullOrEmpty(kv.Value) &&
-                                     !string.Equals(kv.Value, conn.Mac, StringComparison.OrdinalIgnoreCase))
-                        .Select(kv => kv.Value).Distinct().ToList();
-                    if (otherMacs.Count > 0)
-                        conflict = $"设备 {key} 已有另一个 MAC 在线（{string.Join("、", otherMacs)}），新 MAC {conn.Mac} 未自动并入";
-                    else
-                        _config.LearnMac(key, conn.Mac);
+                    _config.ObserveFrame(rt.ProfileKey, conn.RemoteIp, nowMs, uuid, serial, conn.Mac, idText);
+                }
+                catch (Exception ex) when (ex is ProfileConflict or ArgumentException) { conflict = ex.Message; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    conflict = "档案写入失败，暂时无法确认身份。";
+                    if (!rt.Conflicts.ContainsKey(conn.Id)) _logger.LogError(ex, "设备 {Key} 档案写入失败，继续采集", key);
                 }
             }
-            rt.IdentityConflict = conflict;
-            if (conflict.Length > 0) _logger.LogWarning("{Conflict}", conflict);
+            if (conflict.Length > 0)
+            {
+                if (rt.Conflicts.GetValueOrDefault(conn.Id) != conflict) _logger.LogWarning("{Conflict}", conflict);
+                rt.Conflicts[conn.Id] = conflict;
+            }
+            else if (valid) rt.Conflicts.Remove(conn.Id);
 
+            if (rt.Conflicts.Count > 0) rt.Samples.Clear();
+            else if (!valid)
+                rt.Samples.Remove((parsed.TemplateId, parsed.Direction));
+            else rt.Samples[(parsed.TemplateId, parsed.Direction)] = parsed;
             BroadcastDevice(rt, immediate: false);
             BroadcastFrame(rt, parsed);
         }
@@ -340,6 +390,7 @@ public sealed class DeviceManager
         return new DeviceSnapshot
         {
             Key = rt.Key,
+            ProfileKey = rt.ProfileKey,
             StateVersion = rt.StateVersion,
             SessionVersion = rt.SessionVersion,
             LastFrame = rt.Online ? null : rt.LatestFrame,

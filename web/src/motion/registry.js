@@ -1,3 +1,4 @@
+import { LineProperties } from '../twin/properties.js'
 import { isCasePoint } from './caseReplay.js'
 import { HOIST_FIELDS } from '../components/track-models/hoistSettings.js'
 
@@ -38,17 +39,8 @@ export function motionFields(id, pluginFields) {
   return motionRegistry[id].map(f => ({ ...f }))
 }
 export const payloadParts = { pallet: 'payload-pallet', three_axis: 'payload-three-axis', lift_dual_belt: 'payload-lift-dual-belt' }
-export const maxDelay = 60
+export const maxDelay = LineProperties.maxDelay
 export function emptyMotion() { return { delay: 0, bindings: {} } }
-// 老方案仅有 delay。直播逐线覆盖，案例回放继续使用原有时间轴。
-export function lineDelay(config, lineId) {
-  return lineId && config?.lineDelays && Object.hasOwn(config.lineDelays, lineId)
-    ? config.lineDelays[lineId] : config?.delay ?? 0
-}
-export function withLineDelay(config, lineId, seconds) {
-  const base = config || emptyMotion()
-  return { ...base, lineDelays: { ...base.lineDelays, [lineId]: seconds } }
-}
 export function bindingKey(target, key) { return JSON.stringify([target.id, target.partId, key]) }
 export function slots(mode) {
   return mode === 'switch' ? ['home', 'end', 'forward', 'reverse'] : ['value']

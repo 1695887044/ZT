@@ -93,7 +93,7 @@ watch(() => current.value?.id, () => { if (selected.value && !saved.value) load(
       </div>
       <p v-if="saved">{{ selected }} 已记录行程 {{ saved.travel }} mm、下放 {{ +saved.hoist.toFixed(3) }} mm、速度 {{ saved.speed }} mm/s。{{ changed ? '预览已变化，更新参数后再保存方案。' : '' }}</p>
       <p v-else>按编号保存当前三个参数。仅用于方案内的天车预览，未放入地图。</p>
-      <DesignBar hide-speed />
+      <DesignBar hide-speed :allow-web-visu="false" />
       <MotionDialog v-if="binding && saved" configure-only :targets="[hoistTarget(selected)]"
         :config="{ delay: 0, bindings: saved.bindings || {} }" @close="binding = false" @apply="applyBindings" />
     </div>

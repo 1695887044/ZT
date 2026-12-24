@@ -1,5 +1,8 @@
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
+import { request, fmtTimeShort } from '../api.js'
+import { editingId, running } from '../platform/projects.js'
+import { sourceKey, sourceLabel, sourceNotice, sourceReadings } from './vehicleSource.js'
 import { activeLineId, editLines, editSigns, editVehicleLinks } from '../components/map-editor/mapDocumentStore.js'
 import { DEFAULT_VEHICLE_LINKS, driveName, initialVehicleId, lineVehicles, nextVehicleId, plateName, vehicleIds, vehicleIssue, vehicleOptions, vehiclePart } from '../components/track-models/lineConfig.js'
 import { VEHICLE_MARK_KINDS } from '../parts-library/catalog.js'
@@ -36,11 +39,45 @@ const byVehicle = computed(() => {
 })
 const rows = computed(() => entries.value.map(car => ({
   id: car.id, part: vehiclePart(car, line.value.plateId), legacy: !car.partId,
-  issue: issueFor(car), slots: byVehicle.value.get(car.id) || []
+  issue: issueFor(car), slots: byVehicle.value.get(car.id) || [], deviceKey: car.liveSource?.deviceKey || ''
 })))
 const blocked = computed(() => rows.value.filter(row => row.issue).length)
 const otherIds = computed(() => vehicleIds(editLines.value.filter(item => item.id !== line.value.id)))
-const clean = computed(() => draft.value.map(car => ({ id: car.id.trim(), partId: car.partId })))
+const editing = ref(false), sources = shallowRef(new Map()), sourceError = ref('')
+const sourceFor = key => sources.value.get(sourceKey(key))
+const projectId = computed(() => current.value?.projectId || editingId.value)
+const needsStates = computed(() => editing.value || rows.value.some(row => row.deviceKey))
+// 仅在编辑来源或显示已关联车辆时订阅读数。切换项目立即清空，并取消旧任务的在途请求。
+watch([needsStates, projectId, () => running.value?.run], ([needed, id, run], _, cleanup) => {
+  sources.value = new Map()
+  sourceError.value = ''
+  if (!needed) return
+  if (!run || running.value.projectId !== id) {
+    sourceError.value = '当前工程未在后台采集，已暂停读取现场状态。'
+    return
+  }
+  const controller = new AbortController()
+  let timer
+  cleanup(() => { controller.abort(); clearTimeout(timer) })
+  async function read() {
+    try {
+      const list = await request('/api/vehicle-states?project=' + encodeURIComponent(id), {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]), headers: { 'X-Rgv-Run': run }
+      })
+      if (controller.signal.aborted) return
+      sources.value = new Map(list.map(s => [sourceKey(s.deviceKey), s]))
+      sourceError.value = list.length ? '' : '当前采集项目还没有小车上报。'
+    } catch (e) {
+      if (controller.signal.aborted) return
+      sources.value = new Map()
+      sourceError.value = '现场状态暂不可用，' + e.message
+    }
+    timer = setTimeout(read, 1500)
+  }
+  read()
+}, { immediate: true })
+const clean = computed(() => draft.value.map(car => ({ id: car.id.trim(), partId: car.partId,
+  ...(car.deviceKey && { liveSource: { deviceKey: car.deviceKey } }) })))
 const removed = computed(() => rows.value.filter(row => !clean.value.some(car => car.id === row.id)).map(row => row.id))
 const error = computed(() => {
   const all = new Set(otherIds.value)
@@ -70,13 +107,14 @@ const losses = computed(() => {
   }
   return changes
 })
-function copyRows() { return rows.value.map(row => ({ id: row.id, partId: row.part.id })) }
+function copyRows() { return rows.value.map(row => ({ id: row.id, partId: row.part.id, deviceKey: row.deviceKey })) }
 function add() {
   const id = nextVehicleId([...vehicleIds(editLines.value), ...clean.value.map(c => c.id)])
-  draft.value.push({ id, partId: initial.value })
+  draft.value.push({ id, partId: initial.value, deviceKey: '' })
   nextTick(() => dialog.value?.querySelectorAll('[data-vehicle-id]').item(draft.value.length - 1)?.select())
 }
 function edit(adding) {
+  editing.value = true
   draft.value = copyRows()
   if (adding) add()
   dialog.value.showModal()
@@ -89,6 +127,7 @@ function changeModel(row, event) {
   draft.value = copyRows()
   draft.value.find(c => c.id === row.id).partId = event.target.value
   if (losses.value.length) {
+    editing.value = true
     event.target.value = row.part.id
     dialog.value.showModal()
   } else if (!props.editor.saveVehicles(line.value.id, clean.value)) event.target.value = row.part.id
@@ -154,13 +193,23 @@ function inspect(row) {
         <SignReference :target="{ key:'vehicle:'+row.id, id:row.id, moving:true }" />
         <BodyMarkReference v-if="editSigns.bodyMarks?.templates?.length" :vehicle="row.id" :cars="cars" :doc="editSigns.bodyMarks" @apply="editor.applyBodyMarks($event)" />
       </div>
+      <div v-if="row.deviceKey" class="field-state" data-vehicle-state>
+        <b>现场 · 只读</b> {{ sourceFor(row.deviceKey) ? sourceLabel(sourceFor(row.deviceKey)) : row.deviceKey }}
+        <small v-if="sourceError || sourceNotice(row.part.id, sourceFor(row.deviceKey))" class="review" data-source-notice>
+          {{ sourceError || sourceNotice(row.part.id, sourceFor(row.deviceKey)) }}
+        </small>
+        <small v-if="sourceReadings(sourceFor(row.deviceKey))">
+          {{ fmtTimeShort(sourceFor(row.deviceKey).observedAt) }} · {{ sourceReadings(sourceFor(row.deviceKey)) }}
+        </small>
+      </div>
     </div>
     <p v-if="plugins.storageError.value || plugins.errors.value.length" role="alert">{{ plugins.storageError.value || plugins.errors.value.join(' · ') }}</p>
     <PayloadDialog v-if="plugins.editing.value >= 0" :host="plugins" :count="plugins.vehicleIds.length" :in-design="!!current" />
     <VehicleLinksDialog v-if="linking" @apply="editor.saveVehicleLinks($event)" @close="linking = false" />
-    <dialog ref="dialog" class="vehicle-edit" aria-label="编辑本线小车">
+    <dialog ref="dialog" class="vehicle-edit" aria-label="编辑本线小车" @close="editing = false">
       <form @submit.prevent="submit">
         <header><strong>{{ line.name }} · {{ draft.length }} 辆车</strong><button type="button" class="btn small" @click="add">＋ 添加小车</button></header>
+        <p v-if="sourceError" role="status">{{ sourceError }} 已有来源可保留或解除。</p>
         <div class="draft-list">
           <div v-for="(car,i) in draft" :key="i" class="draft-row" :class="{ mismatch: !!issueFor(car) }">
             <label>车号<input v-model="car.id" maxlength="64" :aria-label="'小车编号 ' + (i+1)" data-vehicle-id required /></label>
@@ -169,6 +218,18 @@ function inspect(row) {
               <option v-for="part in options" :key="part.id" :value="part.id" :class="{ issue: part.status }">{{ part.name }}{{ part.status ? ' · ' + part.status : '' }}</option>
             </select></label>
             <button type="button" :disabled="draft.length===1" class="btn small ghost" data-remove-vehicle @click="draft.splice(i,1)">移除</button>
+            <label class="source-picker">现场设备 · 只读状态源
+              <select v-model="car.deviceKey" :aria-label="'现场设备 ' + (i+1)" data-live-source>
+                <option value="">不关联现场设备</option>
+                <option v-if="car.deviceKey && !sourceFor(car.deviceKey)" :value="car.deviceKey">{{ car.deviceKey }} · 暂无状态</option>
+                <option v-for="s in sources.values()" :key="s.deviceKey"
+                  :value="sourceFor(car.deviceKey) === s ? car.deviceKey : s.deviceKey"
+                  :disabled="s.reviewStatus === 'retired'">{{ sourceLabel(s) }}</option>
+              </select>
+            </label>
+            <small v-if="car.deviceKey && !sourceError && sourceNotice(car.partId, sourceFor(car.deviceKey))" class="review" data-draft-notice>
+              {{ sourceNotice(car.partId, sourceFor(car.deviceKey)) }}
+            </small>
             <small v-if="issueFor(car)" class="issue" role="alert">{{ issueFor(car) }}。可保存，本车暂不参与运行。</small>
           </div>
         </div>
@@ -236,6 +297,10 @@ form, .draft-list { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) 
 .draft-row { display:grid; grid-template-columns:minmax(100px,.8fr) minmax(180px,1.3fr) auto; gap:8px; align-items:end; background-color:var(--bg-subtle); padding:10px; border-radius:8px }
 .draft-row.mismatch { background-color:var(--err-soft) }
 .draft-row small { grid-column:1/-1 }
+.source-picker,.field-state { grid-column:1/-1; min-width:0 }
+.field-state { background:var(--bg-subtle); border-radius:7px; padding:8px 12px; font-size:12px; overflow-wrap:anywhere }
+.field-state b { margin-right:8px; color:var(--accent-text) }
+.review { color:var(--warn-text) }
 label select,label input { width:100%; margin-top:4px; font-size:13px }
 .stage { position:relative; height:clamp(180px,38vh,340px); margin:14px 0; border-radius:10px; overflow:hidden }
 .vehicle-preview p { margin:6px 0 }

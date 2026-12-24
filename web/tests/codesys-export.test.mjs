@@ -1,0 +1,114 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { normalizeDocument } from '../src/twin/designDocument.js'
+import { createWebVisuExport } from '../src/codesys/exportModel.js'
+import { controlXml, elementWrapper, makeWebVisuZip, packageEntries, variableCsv, zipEntries } from '../src/codesys/package.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const example = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai-engineering/examples/two-lines.project.json'), 'utf8'))
+const baseDocument = () => normalizeDocument(example.designs[0].document)
+const runtime = 'var RgvWebVisuRuntime = { mount: function() {} };'
+
+function localZipEntries(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const decoder = new TextDecoder()
+  const rows = new Map()
+  let offset = 0
+  while (view.getUint32(offset, true) === 0x04034b50) {
+    const method = view.getUint16(offset + 8, true)
+    const size = view.getUint32(offset + 18, true)
+    const nameLength = view.getUint16(offset + 26, true)
+    const extraLength = view.getUint16(offset + 28, true)
+    const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLength))
+    const start = offset + 30 + nameLength + extraLength
+    assert.equal(method, 0, 'ZIP export is store-only')
+    rows.set(name, decoder.decode(bytes.subarray(start, start + size)))
+    offset = start + size
+  }
+  return rows
+}
+
+test('WebVisu export preserves map routes, RFID and all configured board fields as semantic slots', () => {
+  const model = createWebVisuExport({ name: '双线测试', document: baseDocument() })
+  assert.equal(model.format, 'rgv-webvisu-export')
+  assert.equal(model.scene.map.lines.length, 2)
+  assert.deepEqual(model.scene.vehicles.map(v => v.routeKind), ['closed-loop', 'straight-shuttle'])
+  assert.ok(model.scene.vehicles.every(v => Number.isFinite(v.routeLengthMm) && v.routeLengthMm > 0))
+  assert.ok(model.variables.some(v => v.id === 'vehicle:RGV-01/currentRfid' && v.iecType === 'UDINT'))
+  assert.ok(model.variables.some(v => v.id === 'vehicle:RGV-01/routePositionMm' && v.iecType === 'LREAL' && v.unit === 'mm'))
+  assert.ok(model.scene.boards.length > 0)
+  assert.ok(model.scene.boardReferences.length > 0)
+  for (const ref of model.scene.boardReferences) assert.ok(model.variables.some(v => v.id === ref.variableId))
+})
+
+test('bound board point addresses are normalized and never enter the PLC-facing package', () => {
+  const document = baseDocument()
+  const board = document.map.signs.boards[0]
+  const template = document.map.signs.templates.find(row => row.id === board.templateId)
+  const item = template.items.find(row => ['field', 'number', 'lamp', 'bar', 'enum'].includes(row.type))
+  assert.ok(item)
+  item.slot = true
+  board.bindings = [{ id: item.id, plc: { deviceId: 'PRIVATE_DEVICE_42', variable: 'SECRET_POINT_NAME', bit: 4 } }]
+  const model = createWebVisuExport({ name: '脱敏校验', document })
+  const boardItem = model.scene.boards.find(row => row.id === board.id).template.items.find(row => row.id === item.id)
+  assert.ok(boardItem.variableId)
+  assert.equal(JSON.stringify(model).includes('PRIVATE_DEVICE_42'), false)
+  assert.equal(JSON.stringify(model).includes('SECRET_POINT_NAME'), false)
+  assert.equal(JSON.stringify(boardItem).includes('deviceId'), false)
+})
+
+test('control XML exposes one scalar CODESYS property and callback per semantic variable', () => {
+  const model = createWebVisuExport({ name: '双线测试', document: baseDocument() })
+  const xml = controlXml(model)
+  const wrapper = elementWrapper(model)
+  assert.match(xml, /<File>ViewerRuntime\.js<\/File>\s*<File>ElementWrapper\.js<\/File>/)
+  assert.equal((xml.match(/HierarchicalPropertiesDataEntryPropertyType/g) || []).length, model.variables.length + 5)
+  assert.match(xml, /HierarchicalPropertiesDataEntryVariableType" Type="string">LREAL/)
+  assert.match(xml, /HierarchicalPropertiesNodeBaseNodeName" Type="string">InputConfiguration<[\s\S]*?HierarchicalPropertiesDataEntryPropertyType" Type="int">0/)
+  assert.match(xml, /<File>ViewerRuntime\.js<\/File>\s*<File>ElementWrapper\.js<\/File>/)
+  const ids = [...xml.matchAll(/HierarchicalPropertiesNodeBaseNodeId" Type="long">(\d+)/g)].map(m => Number(m[1]))
+  assert.equal(new Set(ids).size, ids.length, 'NodeId must be unique')
+  assert.ok(ids.includes(0) && [1,2,3,4,5].every(n => ids.includes(n)))
+  const callbacks = [...xml.matchAll(/HierarchicalPropertiesDataEntryVariable" Type="string">([^<]+)</g)].map(m => m[1])
+  for (const cb of callbacks) assert.ok(wrapper.includes('prototype["' + cb + '"]'), 'callback ' + cb + ' present on wrapper prototype')
+  assert.match(wrapper, /var RGVSceneElementWrapper/)
+  assert.match(wrapper, /set_vehicle_RGV_01_routePositionMm/)
+  assert.doesNotMatch(wrapper, /import\s|require\s*\(/)
+})
+
+test('CSV, ST and ZIP form one self-contained frontend project', () => {
+  const model = createWebVisuExport({ name: '双线测试', document: baseDocument() })
+  const csv = variableCsv(model)
+  assert.ok(csv.startsWith('\uFEFF'))
+  assert.match(csv, /IEC 类型/)
+  assert.match(csv, /currentRfid/)
+  const entries = packageEntries(model, runtime)
+  const names = entries.map(row => row.name)
+  assert.ok(names.some(name => name.endsWith('/ElementDescription.html5control.xml')))
+  assert.ok(names.some(name => name.endsWith('/ElementWrapper.js')))
+  assert.ok(names.some(name => name.endsWith('/ViewerRuntime.js')))
+  assert.ok(names.some(name => name.endsWith('/变量表.csv')))
+  assert.ok(names.some(name => name.endsWith('/PLC变量声明.st')))
+  const zip = makeWebVisuZip(model, runtime)
+  const opened = localZipEntries(zip)
+  assert.equal(opened.size, entries.length)
+  assert.ok(opened.has('RGV_WebVisu/变量表.csv'))
+  assert.ok(opened.get('RGV_WebVisu/PLC变量声明.st').includes('VAR_GLOBAL'))
+  assert.ok(opened.get(names[0]).includes('<Name>RGVScene</Name>'))
+  assert.throws(() => zipEntries([{ name: '../escape.txt', data: 'bad' }]), /ZIP 路径无效/)
+})
+
+
+test('install helper uses official repository API and ST declarations are valid', () => {
+  const model = createWebVisuExport({ name: '双线测试', document: baseDocument() })
+  const entries = packageEntries(model, '/* RgvWebVisuRuntime */')
+  const names = entries.map(row => row.name)
+  assert.ok(names.some(n => n.endsWith('/安装控件.py')))
+  assert.ok(entries.find(n => n.name.endsWith('/安装控件.py')).data.includes('InstallHtml5Control'))
+  const st = entries.find(n => n.name.endsWith('/PLC变量声明.st')).data
+  assert.ok(st.includes('VAR_GLOBAL'))
+  assert.equal(model.variables.length, (st.match(/ : /g) || []).length)
+})

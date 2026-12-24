@@ -3,12 +3,14 @@ import { editingId, isRunning, running, collectionError } from '../platform/proj
 import { observeMotion } from '../components/signs/signPlc.js'
 import { liveFeedback, makeHistory, pointKey, evaluate } from './timeline.js'
 import { checkOccupancy, locate, indexesFor, targetsFor } from './route.js'
-import { bindingKey, emptyMotion, maxDelay, lineDelay, withLineDelay } from './registry.js'
+import { bindingKey, emptyMotion, maxDelay } from './registry.js'
 import { casePeriod, createCaseReplay, isSample } from './caseReplay.js'
 
 export function useMotion({plans, config, payload, signs, source}) {
   const targets=computed(()=>targetsFor(plans.value,payload.value))
   const indexes=computed(()=>indexesFor(plans.value))
+  // 所有画面读取同一份线路属性。零延时线路和实时报警直接取最新采样。
+  const delays=computed(()=>new Map(plans.value.filter(p=>p.line.liveDelay>0).map(p=>[p.line.id,p.line.liveDelay*1000])))
   const history=makeHistory(), refs=new Map(), issues=new Map()
   const status=ref(''), report=shallowRef([]), playback=ref(null), epoch=ref(0)
   const fields=computed(()=>targets.value.flatMap(target=>target.fields.map(f=>{
@@ -32,7 +34,9 @@ export function useMotion({plans, config, payload, signs, source}) {
     replay=null; casePaused.value=false; caseTime.value=0; receivedTag.value=''
     get=null; started=null; tick=0; sampled=0
   }
-  watch([()=>config.value?.delay,()=>config.value?.lineDelays],()=>{ if(source.value){epoch.value++;report.value=[];playback.value=null} },{flush:'sync'})
+  watch(()=>config.value?.delay,()=>{
+    if (source.value==='case') { epoch.value++; report.value=[]; playback.value=null }
+  },{flush:'sync'})
   function record(p) {
     const id=pointKey(p), sample=get(p)
     if (sample.status || sample.value==null || !Number.isFinite(sample.updatedAt)) {
@@ -92,8 +96,8 @@ export function useMotion({plans, config, payload, signs, source}) {
     if (source.value!=='live') return {status:'未开启直播'}
     register(p)
     // 报警规则读取最新采样，画面与负载按所属线路取历史值。
-    const delay=lineId ? lineDelay(config.value,lineId) : 0
-    const id=pointKey(p),time=playback.value==null ? null : playback.value-delay*1000
+    const delay=delays.value.get(lineId) ?? 0
+    const id=pointKey(p),time=playback.value==null ? null : playback.value-delay
     if (!get || time==null || time<started || issues.has(id)) return { status:issues.get(id)||status.value||'正在缓冲' }
     return history.read(p,time)
   }
@@ -102,7 +106,7 @@ export function useMotion({plans, config, payload, signs, source}) {
     const result=[]
     for (const item of manualMode?fields.value:bound.value) {
       const {target,f,binding,key}=item
-      const t=delayed ? time-lineDelay(config.value,target.lineId)*1000 : time
+      const t=delayed ? time-(delays.value.get(target.lineId) ?? 0) : time
       let sample
       if (manualMode) {
         const row=history.around(key,t)
@@ -145,7 +149,7 @@ export function useMotion({plans, config, payload, signs, source}) {
     if (now-tick>=120) {
       tick=now
       if (source.value==='live') {
-        const current=config.value?.delay || config.value?.lineDelays ? rowsAt(now) : result
+        const current=delays.value.size ? rowsAt(now) : result
         live.value=liveFeedback(current.filter(isLiveBinding),history,now,live.value)
       }
       if (replay) {
@@ -158,16 +162,10 @@ export function useMotion({plans, config, payload, signs, source}) {
     }
     return result
   }
-  function setDelay(seconds,lineId) {
-    if (Number.isFinite(seconds) && seconds>=0 && seconds<=maxDelay) {
-      if (source.value==='live') {
-        if (!plans.value.some(p=>p.line.id===lineId)) return
-        config.value=withLineDelay(config.value,lineId,seconds)
-      } else if (source.value==='case') {
-        config.value={...(config.value||emptyMotion()),delay:seconds}
-      }
-      tick=-Infinity
-    }
+  function setDelay(seconds) {
+    if (source.value!=='case' || !Number.isFinite(seconds) || seconds<0 || seconds>maxDelay) return
+    config.value={...(config.value||emptyMotion()),delay:seconds}
+    tick=-Infinity
   }
   return { targets,indexes,status,live,report,readAt,frame,manual,manualSelection,epoch,setDelay,bound,hasCase,casePaused,caseTime,receivedTag,seekCase }
 }

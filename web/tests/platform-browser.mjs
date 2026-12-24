@@ -115,6 +115,7 @@ try {
   const motionOnly = process.argv.includes('--motion')
   const caseOnly = process.argv.includes('--case')
   const uiContextOnly = process.argv.includes('--ui-context')
+  const profilesOnly = process.argv.includes('--device-profiles')
   if (!projectsOnly && !sidebarOnly && !motionOnly && !caseOnly && !uiContextOnly) {
     stopDeviceFeeds = await startTestDeviceFeeds(host, tcp)
     await until(async () => (await api('status')).onlineCount === 3, '3 loopback test devices')
@@ -134,7 +135,10 @@ try {
   }
   for (const domain of ['Runtime', 'Network', 'Page']) await send(domain + '.enable')
   await viewport(1536)
-  if (caseOnly) {
+  if (profilesOnly) {
+    const { checkDeviceProfiles } = await import('./device-profiles-browser.mjs')
+    await checkDeviceProfiles({ send, show, evaluate, click, shot, check, origin, viewport, noOverflow, requests })
+  } else if (caseOnly) {
     const { checkCase } = await import('./motion-case-browser.mjs')
     await checkCase({ send, show, evaluate, click, shot, check, origin, home, viewport, requests })
   } else if (motionOnly) {

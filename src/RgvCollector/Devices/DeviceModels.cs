@@ -51,6 +51,7 @@ public sealed class DeviceSnapshot
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PlcSnapshot? Plc { get; set; }
     public string Key { get; set; } = "";
+    public string ProfileKey { get; set; } = "";
     public string Name { get; set; } = "";
     public string RemoteIp { get; set; } = "";
     /// <summary>当前（最后一次）连接的网卡 MAC，用于核对底层身份。</summary>

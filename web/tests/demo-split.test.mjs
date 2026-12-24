@@ -94,7 +94,10 @@ test('地图编辑只提供提升轨拼装与属性；升降动作保留在部�
 test('双车与单模线 3D 视图启用鼠标锚点缩放并保留距离边界及适配入口', () => {
   const demo = read('src/views/DemoView.vue')
   const single = read('src/views/SingleModeLineView.vue')
-  for (const [name, source] of [['双车闭环', demo], ['单模线', single]]) {
+  const visuals = read('src/components/track-models/sceneVisuals.js')
+  assert.match(demo, /import \{[^}]*\bcreateSceneVisuals\b[^}]*\} from ['"]\.\.\/components\/track-models\/sceneVisuals\.js['"]/)
+  assert.match(demo, /\{[^{}]*\bcontrols\b[^{}]*\}\s*=\s*createSceneVisuals\(el\)/)
+  for (const [name, source] of [['双车闭环', visuals], ['单模线', single]]) {
     assert.match(source, /controls\.zoomToCursor\s*=\s*true/, `${name} 以鼠标位置锚定滚轮缩放`)
     assert.match(source, /controls\.minDistance\s*=\s*6/, `${name} 保留最近缩放边界`)
     assert.match(source, /controls\.maxDistance\s*=\s*(?:90|180)/, `${name} 保留最远缩放边界`)

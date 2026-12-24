@@ -4,7 +4,7 @@ using RgvCollector.Protocols;
 namespace RgvCollector.Config;
 
 /// <summary>service.json 与 devices.json 的读写，写入时先落临时文件再替换，避免半写损坏配置。</summary>
-public sealed class ConfigStore
+public sealed partial class ConfigStore
 {
     private readonly AppPaths _paths;
     private readonly object _lock = new();
@@ -30,6 +30,7 @@ public sealed class ConfigStore
 
         _identities = Load<DeviceIdentityDocument>(paths.DeviceIdentitiesFile) ?? new DeviceIdentityDocument();
         NormalizeIdentities(_identities);
+        LoadProfiles();
         if (!File.Exists(paths.DeviceIdentitiesFile))
             WriteAtomic(paths.DeviceIdentitiesFile, JsonSerializer.Serialize(_identities, JsonDefaults.Options));
     }
@@ -105,7 +106,7 @@ public sealed class ConfigStore
     {
         var m = MacAddress.Normalize(mac);
         if (m.Length == 0) return "";
-        return FindIdentityByMac(_identities, m)?.Key ?? "";
+        return FindIdentityByMac(_identities, m)?.Key ?? Profiles.FirstOrDefault(p => p.Macs.Contains(m))?.DeviceKey ?? "";
     }
 
     /// <summary>按协议身份值（小车ID / 设备ID）找到逻辑设备键（别名）；找不到返回空串。</summary>
@@ -113,7 +114,7 @@ public sealed class ConfigStore
     {
         var a = (alias ?? "").Trim();
         if (a.Length == 0) return "";
-        return FindIdentityByAlias(_identities, a)?.Key ?? "";
+        return FindIdentityByAlias(_identities, a)?.Key ?? FindProfile(a)?.DeviceKey ?? "";
     }
 
     /// <summary>记录逻辑设备与网卡 MAC 的对应关系（同设备可多个 MAC；已被其他设备占用的 MAC 不抢）。</summary>
@@ -123,12 +124,12 @@ public sealed class ConfigStore
         var m = MacAddress.Normalize(mac);
         if (k.Length == 0 || m.Length == 0) return false;
         // 快路径：已经登记过（无论属于哪台）就不进锁、不写盘
-        if (FindIdentityByMac(_identities, m) != null) return false;
+        if (FindKeyByMac(m).Length != 0) return false;
 
         lock (_lock)
         {
             var doc = CloneIdentities(_identities.Identities);
-            if (FindIdentityByMac(doc, m) != null) return false;
+            if (FindKeyByMac(m).Length != 0) return false;
             var identity = doc.Identities.FirstOrDefault(i => string.Equals(i.Key, k, StringComparison.OrdinalIgnoreCase));
             if (identity == null)
             {
@@ -154,7 +155,7 @@ public sealed class ConfigStore
         lock (_lock)
         {
             var doc = CloneIdentities(_identities.Identities);
-            if (FindIdentityByAlias(doc, a) != null) return false;
+            if (FindKeyByAlias(a).Length != 0) return false;
             var identity = doc.Identities.FirstOrDefault(i => string.Equals(i.Key, k, StringComparison.OrdinalIgnoreCase));
             if (identity == null)
             {

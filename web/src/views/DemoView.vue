@@ -1,9 +1,9 @@
 <template>
   <div class="demo-page" :class="{ 'map-work': drawing, 'config-work': configuring || surveying || mapBinding }" :data-mode="mode" :data-page="props.page">
     <div class="card">
-      <DesignBar v-if="!isDemoSurface && !canvasFocus && !surveying && !(configuring && !planScopeIsPlan)" :hide-speed="!showSimSpeed" :context-badge="designContextBadge" :delay-value="delayToolbarValue"
+      <DesignBar v-if="!isDemoSurface && !canvasFocus && !surveying && !(configuring && !planScopeIsPlan)" :allow-web-visu="allowWebVisuExport" :hide-speed="!showSimSpeed" :context-badge="designContextBadge" :delay-value="delayToolbarValue"
         :delay-lines="motionSource === 'live' ? editLines : []" :delay-line="delayLine?.id" @select-line="delayLineId = $event"
-        @change-delay="motionEngine.setDelay($event, delayLine?.id)" />
+        @change-delay="motionEngine.setDelay($event)" />
       <SurveyView v-if="surveying && mapEditor" :key="current?.id || 'draft'" :editor="mapEditor" @back="emit('navigate','mapeditor')" @mapbind="emit('navigate','mapbind')" />
       <MapBindingView v-if="mapBinding && mapEditor" :editor="mapEditor" @navigate="emit('navigate', $event)" />
       <PlanConfig v-if="configuring && mapEditor" :key="section" :section="section" :editor="mapEditor" :targets="targets" @scope-change="planScopeIsPlan = $event"
@@ -17,6 +17,7 @@
             <button class="btn small ghost" type="button" @click="emit('navigate','mapeditor')">返回地图</button>
             <button class="btn small" :class="mode === 'preview' ? 'primary' : 'ghost'" type="button" @click="setMode('preview')">3D 预览</button>
             <button class="btn small" :class="mode === 'run' && !motionSource ? 'primary' : 'ghost'" type="button" @click="setMode('run')">试运行当前拼装</button>
+
           </div>
           <template v-if="!isDemoSurface">
             <button class="btn small ghost" data-open-motion type="button" @click="motionDialog = true">运行属性</button>
@@ -186,14 +187,11 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import MapEditor2D from '../components/map-editor/MapEditor2D.vue'
 import { drawingPreview } from '../twin/editorSession.js'
 import DesignBar from '../twin/DesignBar.vue'
 import PlanConfig from '../twin/PlanConfig.vue'
 import { current, speed, payloads, motion, equipment } from '../twin/editorSession.js'
-import { lineDelay } from '../motion/registry.js'
 import MotionDialog from '../motion/MotionDialog.vue'
 import MotionPanel from '../motion/MotionPanel.vue'
 import { useMotion } from '../motion/useMotion.js'
@@ -205,8 +203,8 @@ import { planLineRuns } from '../components/track-models/lineRoutes.js'
 import { advanceLineTraffic, createLineTraffic, planTraffic, singleHeadPose, SHUTTLE_SEC, WHEEL_SPAN } from '../components/track-models/lineTraffic.js'
 import { acceptsPayload } from '../components/track-models/vehicleMounts.js'
 import { mapVehicles } from '../components/payloads/mountSettings.js'
-import { createRgvPinRackVehicle, PIN_DRIVE } from '../components/track-models/rgvPinRackVehicle.js'
-import { editMap, editSigns, editLines, editVehicleLinks } from '../components/map-editor/mapDocumentStore.js'
+import { PIN_DRIVE } from '../components/track-models/rgvPinRackVehicle.js'
+import { editMap, editSigns, editLines, editVehicleLinks, activeLineId } from '../components/map-editor/mapDocumentStore.js'
 import SignLayer from '../components/signs/SignLayer.vue'
 import SceneSigns from '../components/signs/SceneSigns.vue'
 import { stationKey, mountedTargets, withDormant, retainedMounts } from '../components/signs/signRegistry.js'
@@ -214,9 +212,7 @@ import { trackValues, attachmentCenter, markerValues, frameReadings, payloadSign
 import { markerKey, signTargets } from '../components/signs/signModel.js'
 import { RAIL_PROFILE, MM, runwayY } from '../components/track-models/railProfile.js'
 import { createSlopeJoints } from '../components/track-models/slopeJoint.js'
-import { attachmentPaths, createMapAttachment, mountTrackAttachment, sampleAttachment } from '../components/track-models/trackAttachmentPlacement.js'
-import { createRgvVehicle } from '../components/track-models/rgvVehicle.js'
-import { createRgvSingleHeadVehicle } from '../components/track-models/rgvSingleHeadVehicle.js'
+import { createSceneVisuals, createSceneTrack, createSceneVehicle, sceneFraming, makeSceneLabel as makeLabel, createSceneStation as buildStationMarker } from '../components/track-models/sceneVisuals.js'
 import { PITCH, X_T1, buildRoute01, buildRoute02, sampleRoute } from '../components/track-models/loopLayout.js'
 import { PAYLOAD_TYPES, getPayloadDef, createPayload } from '../components/track-models/payloadRegistry.js'
 import { usePayloads } from '../components/payloads/usePayloads.js'
@@ -225,7 +221,6 @@ import {
   MODULE_LIST,
   getModule,
   resolveParams,
-  createTrackInstance,
   buildPortIndex,
   placeModuleAtPort,
   placeModuleAtPortToFill,
@@ -247,7 +242,6 @@ const SPEED = 420          // mm/s 巡航速度（示意值）
 const CAR_TONES = ['#f59e0b', '#38bdf8']
 const CAR_ROUTES = ['P 取货 → A 卸货', 'P 取货 → B 卸货']
 const CAR_START = [0, 12000]
-const STATION_TONES = { P: '#0ea5e9', A: '#f59e0b', B: '#10b981' }
 // R1：01 走 A 直行（progress 0）、02 走 B 分支（1）；R2 反向：01 从 B 口驶来、02 从 A 口驶来。
 const SWITCH_PLAN = [
   { mark: 'r1In', dirFor: [0, 1] },
@@ -289,18 +283,21 @@ const runSource = ref('builtin')
 const motionDialog = ref(false)
 const motionSource = ref('')
 const motionTitle = computed(()=>({live:'现场直播',manual:'手动调试',case:'案例回放 · 模拟数据'})[motionSource.value])
+// 仿真速度只属于本机前端仿真；现场直播与案例回放不显示仿真速度，改为显示线路延时。
 const showSimSpeed = computed(() => !isDemoSurface.value && !motionSource.value && props.section === 'simulation' && mode.value === 'run')
 const delayLineId = ref('')
 const delayLine = computed(() => motionSource.value === 'live'
   ? editLines.value.find(line => line.id === delayLineId.value) || editLines.value[0] : null)
-const delayToolbarValue = computed(() => delayLine.value ? lineDelay(motion.value, delayLine.value.id)
+const delayToolbarValue = computed(() => delayLine.value ? (delayLine.value.liveDelay ?? 0)
   : motionSource.value === 'case' ? motion.value?.delay ?? 0 : null)
 const designContextBadge = computed(() => {
-  if (motionSource.value === 'live') return '现场反馈 · 延时随方案保存'
+  if (motionSource.value === 'live') return '现场反馈 · 只读'
   if (motionSource.value === 'case') return '案例回放 · 模拟数据'
   if (motionSource.value === 'manual') return '本机手动调试 · 仅前端仿真'
   return props.section === 'simulation' ? '本机前端仿真' : ''
 })
+// PLC Web 前端导出属于整图交付；配置页、地图绑卡、设备设计器不展示该入口。
+const allowWebVisuExport = computed(() => ['mapeditor', 'simulation'].includes(props.section))
 watch(motionSource, value => emit('motion-source-change', !isDemoSurface.value && value === 'live'), { flush: 'sync', immediate: true })
 function motionReader(vehicleId) {
   if (motionSource.value==='case') return () => ({status:'回放不读取现场点位'})
@@ -379,7 +376,6 @@ let pickables = []
 let downPos = null
 
 const CENTER = { x: ((4700 + (-1320)) / 2) * MM, z: (2700 / 2) * MM }
-const CAM_HOME = new THREE.Vector3(CENTER.x - 2, 27, CENTER.z + 32)
 
 let renderer = null
 let scene = null
@@ -556,50 +552,6 @@ function readDark() {
   return document.documentElement.getAttribute('data-theme') === 'dark'
 }
 
-function makeLabel(text, tone) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = 'rgba(12, 18, 28, 0.82)'
-  if (ctx.roundRect) {
-    ctx.beginPath()
-    ctx.roundRect(8, 24, 496, 80, 26)
-    ctx.fill()
-  } else {
-    ctx.fillRect(8, 24, 496, 80)
-  }
-  ctx.strokeStyle = tone || '#38bdf8'
-  ctx.lineWidth = 4
-  ctx.stroke()
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '600 54px "Microsoft YaHei", system-ui, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, 256, 66)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
-}
-
-function buildStationMarker(station) {
-  const group = new THREE.Group()
-  const tone = STATION_TONES[station.key] || '#38bdf8'
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.5, 0.62, 64),
-    new THREE.MeshBasicMaterial({ color: tone, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })
-  )
-  ring.rotation.x = -Math.PI / 2
-  ring.position.y = 0.004
-  group.add(ring)
-  const label = makeLabel(`${station.key} 工位`, tone)
-  label.position.y = 1.2
-  label.scale.set(2.4, 0.6, 1)
-  group.add(label)
-  group.position.set(station.world.x * MM, station.world.y * MM, station.world.z * MM)
-  return group
-}
-
 // ---------- 场景与模型生命周期 ----------
 
 function isSharedMaterial(material) {
@@ -640,43 +592,9 @@ function buildModuleMeta(instance) {
   }
 }
 
-function buildTrackAttachments(runtime, instance) {
-  if (!instance.markers) return
-  runtime.markerGroups = new Map()
-  const paths = attachmentPaths(runtime)
-  for (const kind of MAP_MARKER_KINDS) {
-    for (const marker of instance.markers[kind] || []) {
-      const path = paths.get(marker.pathId)
-      const point = path && sampleAttachment(path, marker.offset)
-      if (point) {
-        const group = createMapAttachment(kind, marker, runtime.def.railPlate)
-        const key = markerKey(instance, kind, marker)
-        runtime.markerGroups.set(key, group)
-        group.traverse(obj => { if (obj.isMesh) obj.userData.markerKey = key })
-        mountTrackAttachment(runtime, group, marker, point)
-      }
-    }
-  }
-}
-
 function addRuntime(instance, joints = []) {
-  const def = getModule(instance.moduleId, instance.plateId)
-  if (!def) return
-  const runtime = createTrackInstance(instance, { materials: shared })
-  for (const joint of joints) runtime.group.add(joint)
-  runtime.instance = instance
-  runtime.def = def
-  if (runtime.setProgress) {
-    const raw = runtime.setProgress.bind(runtime)
-    runtime.progress = 0
-    runtime.setProgress = (t) => {
-      runtime.progress = t
-      raw(t)
-    }
-    runtime.setProgress(def.kind === 'translation' ? 1 : 0)
-  }
-  if (runtime.flowParts) runtime.flowParts.flowMat.opacity = 0.45
-  buildTrackAttachments(runtime, instance)
+  if (!getModule(instance.moduleId, instance.plateId)) return
+  const runtime = createSceneTrack(instance, { materials: shared, joints })
   scene.add(runtime.group)
   registerPickable(runtime.group, buildModuleMeta(instance))
   moduleRuntimes.set(instance.id, runtime)
@@ -1322,38 +1240,8 @@ function computeSceneFraming(kind = 'global', lineId) {
     else box.expandByObject(runtime.group)
   }
   if (box.isEmpty()) return null
-  const target = box.getCenter(new THREE.Vector3())
   if (ground) ground.position.y = Math.min(0, box.min.y - 0.01)
-  const back = kind === 'top'
-    ? new THREE.Vector3(0, 1, 0.0003).normalize()
-    : new THREE.Vector3(-0.35, 1, 0.75).normalize()
-  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), back)
-  if (right.lengthSq() < 1e-8) right.set(1, 0, 0)
-  right.normalize()
-  const up = new THREE.Vector3().crossVectors(back, right).normalize()
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
-  const tanH = tanV * Math.max(0.2, camera.aspect || 1.6)
-  let required = 0
-  const corner = new THREE.Vector3()
-  for (const x of [box.min.x, box.max.x]) {
-    for (const y of [box.min.y, box.max.y]) {
-      for (const z of [box.min.z, box.max.z]) {
-        corner.set(x, y, z).sub(target)
-        const along = corner.dot(back)
-        required = Math.max(
-          required,
-          along + Math.abs(corner.dot(right)) / tanH,
-          along + Math.abs(corner.dot(up)) / tanV
-        )
-      }
-    }
-  }
-  const distance = Math.max(7, required * 1.09 + 1)
-  return {
-    position: target.clone().addScaledVector(back, distance),
-    target,
-    distance, radius: box.getSize(new THREE.Vector3()).length()/2
-  }
+  return sceneFraming(box, camera, kind)
 }
 
 function frameSceneView(kind = 'global', { animate = false, lineId } = {}) {
@@ -1500,7 +1388,7 @@ function resetPayloadActions() {
 function buildCarsBuiltin() {
   const routes = [buildRoute01(), buildRoute02()]
   cars = routes.map((route, index) => {
-    const veh = createRgvVehicle(RAIL_PROFILE, {
+    const veh = createSceneVehicle('rgv-dual', {
       cargo: true,
       anisotropy: renderer.capabilities.getMaxAnisotropy(),
       screenText: '—'
@@ -1543,11 +1431,7 @@ function buildCarsCustom() {
       const index = cars.length
       const screenText = vehicleId.slice(-2)
       const options = { cargo: partId === 'rgv-dual', anisotropy: renderer.capabilities.getMaxAnisotropy(), screenText }
-      let veh
-      if (partId === 'rgv-pin-rack') veh = createRgvPinRackVehicle(options)
-      else if (partId === 'rgv-single-head') veh = createRgvSingleHeadVehicle(RAIL_PROFILE, options)
-      else if (partId === 'rgv-dual') veh = createRgvVehicle(RAIL_PROFILE, options)
-      else throw Error('没有该车型的线路仿真模型：' + partId)
+      const veh = createSceneVehicle(partId, options)
       const car = {
         index, vehicleId, partId, kind: 'custom', line, items, route, veh,
         radius: route.rack ? null : Math.max(0.02, veh.axleY - runwayY(RAIL_PROFILE)),
@@ -1939,6 +1823,7 @@ function setMotion(which) {
     runNotice.value = { tone: 'warn', text: '当前编辑图为空，请返回地图放置轨道或加载示例。' }
     return
   }
+  if (which === 'live') delayLineId.value = activeLineId.value
   motionSource.value = which
   mode.value = 'run'
   runSource.value = 'custom'
@@ -2042,65 +1927,9 @@ function initScene() {
   if (!el) return
   prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-  renderer.setSize(el.clientWidth || 720, el.clientHeight || 520, false)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.02
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  ;({ renderer, scene, camera, controls, pmrem, envTexture, ground, shared } = createSceneVisuals(el))
   renderer.domElement.addEventListener('pointerdown', onPointerDown)
   renderer.domElement.addEventListener('pointerup', onPointerUp)
-  el.appendChild(renderer.domElement)
-
-  scene = new THREE.Scene()
-  pmrem = new THREE.PMREMGenerator(renderer)
-  envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environment = envTexture
-
-  camera = new THREE.PerspectiveCamera(34, 1, 0.1, 260)
-  camera.position.copy(CAM_HOME)
-
-  controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.set(CENTER.x, 0, CENTER.z)
-  controls.enableDamping = true
-  controls.dampingFactor = 0.08
-  controls.enablePan = false
-  // OrbitControls 在透视投影下按滚轮指针位置保持场景锚点，而非只绕 target 推拉。
-  controls.zoomToCursor = true
-  controls.minDistance = 6
-  controls.maxDistance = 90
-  controls.maxPolarAngle = Math.PI / 2 - 0.05
-  controls.update()
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8b95a8, 1.05))
-  const key = new THREE.DirectionalLight(0xffffff, 2.2)
-  key.position.set(CENTER.x + 10, 17, CENTER.z + 8)
-  key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
-  for (const k of ['left', 'right', 'top', 'bottom']) key.shadow.camera[k] = k === 'left' || k === 'bottom' ? -24 : 24
-  key.shadow.camera.near = 1
-  key.shadow.camera.far = 70
-  key.shadow.bias = -0.0006
-  key.target.position.set(CENTER.x, 0, CENTER.z)
-  key.shadow.camera.updateProjectionMatrix()
-  scene.add(key)
-  scene.add(key.target)
-  const fill = new THREE.DirectionalLight(0xdbe7ff, 0.65)
-  fill.position.set(CENTER.x - 12, 8, CENTER.z - 9)
-  scene.add(fill)
-
-  ground = new THREE.Mesh(new THREE.PlaneGeometry(48, 28), new THREE.ShadowMaterial({ opacity: 0.15 }))
-  ground.rotation.x = -Math.PI / 2
-  ground.position.set(CENTER.x, 0, CENTER.z)
-  ground.receiveShadow = true
-  scene.add(ground)
-
-  shared = {
-    rail: new THREE.MeshStandardMaterial({ color: 0xb9c2cf, roughness: 0.3, metalness: 0.82, side: THREE.DoubleSide }),
-    groove: new THREE.MeshStandardMaterial({ color: 0x6c7480, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide })
-  }
   sharedMaterialSet = new Set(Object.values(shared))
 
   markerGroup = new THREE.Group()

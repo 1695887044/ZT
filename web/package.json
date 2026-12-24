@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node engineering/cli.mjs check",
+    "predev": "node scripts/build-codesys-runtime.mjs",
+    "prebuild": "node engineering/cli.mjs check && node scripts/build-codesys-runtime.mjs",
     "build": "vite build",
+    "codesys:runtime": "node scripts/build-codesys-runtime.mjs",
     "engineering:export": "node engineering/cli.mjs export",
     "engineering:check": "node engineering/cli.mjs check && node --test tests/engineering.test.mjs",
     "engineering:generate": "node engineering/cli.mjs generate",

@@ -1,7 +1,7 @@
 <template>
   <div class="equipment-workspace">
   <section class="studio" :class="{wide}">
-    <DesignBar hide-speed />
+    <DesignBar hide-speed :allow-web-visu="false" />
     <input ref="open" hidden type="file" accept=".json" @change="importFile($event,false)" />
     <input ref="step" hidden type="file" accept=".step,.stp" @change="importFile($event,true)" />
     <div v-if="message" class="message" :class="{warning}" role="status">

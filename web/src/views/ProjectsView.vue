@@ -45,7 +45,7 @@
             <h2>{{ project.name }}</h2>
             <div class="btn-row">
               <button class="btn small" :disabled="busy" @click="selectProject(project.id) && emit('navigate', 'plc')">通讯配置</button>
-              <button v-if="!designsOnly" class="btn small" :disabled="busy" @click="projectForm(project)">编辑项目</button>
+              <button v-if="!designsOnly" class="btn small" :disabled="busy" data-project-properties @click="projectForm(project)">项目属性</button>
               <button v-if="!designsOnly" class="btn small" :disabled="busy" title="包含所有方案的最新保存版，不含未保存的草稿" @click="exportProject">导出已保存项目</button>
               <button v-if="!designsOnly" class="btn small ghost remove" :disabled="busy || running?.projectId === project.id" @click="remove()">删除项目</button>
             </div>
@@ -132,6 +132,7 @@ function setTab(tab) {
   location.hash = tab === 'designs' ? '#/projects?tab=designs' : '#/projects'
 }
 import ProjectDialog from '../twin/ProjectDialog.vue'
+import { ProjectProperties } from '../twin/properties.js'
 import { blankDesign, readFile } from '../twin/designDocument.js'
 import { current, dirty, selectedProject, saving, listProjects, projectsUrl, designUrl, downloadDesign, downloadProject,
   canReplace, openDocument, closeDocument } from '../twin/editorSession.js'
@@ -172,9 +173,8 @@ async function refresh() {
 run(refresh)
 function projectForm(p, imported) {
   error.value = ''
-  const source = p || imported || {}
-  form.value = { name: source.name, code: source.code, customer: source.customer, site: source.site, note: source.note, designs: imported?.designs }
-  modal.value = { kind: 'project', project: p, title: p ? '编辑项目' : imported ? '导入项目' : '新建项目', action: p ? '保存' : imported ? '导入为新项目' : '创建项目' }
+  form.value = { ...new ProjectProperties(p || imported), designs: imported?.designs }
+  modal.value = { kind: 'project', project: p, title: p ? '项目属性' : imported ? '导入项目' : '新建项目', action: p ? '保存' : imported ? '导入为新项目' : '创建项目' }
 }
 function designForm(title, action, hint, data, { original, createAndOpen = false } = {}) {
   error.value = ''

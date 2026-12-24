@@ -55,11 +55,15 @@ docs/code-changes/
 
 # Generated frontend bundles and temporary build work
 /src/RgvCollector/wwwroot/assets/
+/web/public/codesys/ViewerRuntime.js
+/web/public/codesys/*.css
 /web/.codex-build-tmp/
 /web/.tmp-build*/
 /web/tests/rgv-single-head-preview.html
 
 # Root scratch files and local device configuration
+**/device-profiles.json
+**/device-profiles.json.*.tmp
 /.tmp*
 /layout_object.cc
 /SmartCar-TCP-C5D5.protocol.json

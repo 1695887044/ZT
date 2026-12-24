@@ -5,7 +5,7 @@ import { request } from '../api.js'
 import { payloadSources } from '../components/payloads/payloadData.js'
 import { usePayloadRead } from '../components/signs/signPlc.js'
 import { caseSource, isSample } from './caseReplay.js'
-import { bindingKey, driverNames, emptyMotion, slots, validateMotion, maxDelay, lineDelay, withLineDelay } from './registry.js'
+import { bindingKey, driverNames, emptyMotion, slots, validateMotion } from './registry.js'
 import { groupMotionTargets } from './groups.js'
 const props=defineProps({targets:Array, indexes:Map, config:Object, configureOnly:Boolean})
 const emit=defineEmits(['close','apply'])
@@ -15,10 +15,6 @@ const project=editingId.value
 watch(draft,()=>{problem.value=''}, {deep:true})
 const choices=computed(()=>groupMotionTargets(props.targets))
 const chosen=computed(()=>choices.value.find(t=>t.id===selected.value))
-const chosenDelay = computed({
-  get: () => lineDelay(draft.value, chosen.value?.lineId),
-  set: seconds => { draft.value = withLineDelay(draft.value, chosen.value.lineId, seconds) }
-})
 const fields=computed(()=>chosen.value?.groups.flatMap(g=>g.fields)||[])
 const isBound=t=>t.groups.some(g=>g.fields.some(f=>draft.value.bindings[f.id]))
 const legacyCargo=computed(()=>chosen.value?.vehicle && bindingKey(chosen.value,'cargo'))
@@ -90,7 +86,6 @@ function apply(){
     <header><div><strong>运行属性</strong> <span> {{ editingName }} · 只读</span></div><button type="button" class="btn small ghost" @click="emit('close')">取消</button></header>
     <section class="choices">
       <label>部件实例<select v-model="selected" data-motion-target><option v-for="t of choices" :key="t.id" :value="t.id" :class="{ 'tone-err': t.issue }">{{ isBound(t)?'● ':'' }}{{ t.label }}{{ t.issue ? ' · 暂不运行' : '' }}</option></select></label>
-      <label v-if="!configureOnly && chosen?.lineId" :title="chosen.lineId + ' · 同线部件共用'">{{chosen.lineId}} 线路延时（秒）<input v-model.number="chosenDelay" data-motion-delay type="number" min="0" :max="maxDelay" step="0.1"></label>
       <button type="button" class="btn small" :disabled="busy" @click="refresh">{{ busy?'读取中…':'刷新点表' }}</button>
     </section>
     <main>
@@ -143,7 +138,7 @@ function apply(){
       </section>
       <div v-if="dangling.length" class="sample">{{ dangling.length }} 项缺少对应部件或属性，已暂停使用<button class="btn small" @click="dangling.forEach(id=>delete draft.bindings[id])">清理无对应部件的绑定</button></div>
     </main>
-    <footer><span v-if="problem" class="error" role="alert">{{ problem }}</span><span v-else-if="configureOnly">只保存变量引用。单件预览使用手动值，应用后请保存方案。</span><span v-else>应用后请保存方案。0 秒显示最新确认值，最多延时 {{ maxDelay }} 秒。</span><button class="btn primary" data-motion-apply @click="apply">应用配置</button></footer>
+    <footer><span v-if="problem" class="error" role="alert">{{ problem }}</span><span v-else-if="configureOnly">只保存变量引用。单件预览使用手动值，应用后请保存方案。</span><span v-else>应用后请保存方案。直播延时在地图编辑的线路属性中设置。</span><button class="btn primary" data-motion-apply @click="apply">应用配置</button></footer>
   </dialog>
 </template>
 <style scoped>
@@ -151,6 +146,6 @@ function apply(){
 .motion-dialog{width:min(690px,96vw);max-height:90dvh;box-sizing:border-box;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);font-size:13px;margin:auto}
 .motion-dialog[open]{display:flex;flex-direction:column}.motion-dialog::backdrop{background:#101c3266}
 header,footer,.attribute-title,.sample{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header,footer,main,.choices{padding:14px 20px}header strong{font-size:17px;margin-right:10px}footer,.choices{border-top:1px solid var(--line)}footer span{flex:1;min-width:160px}header span,footer span,p,small,.sample{color:var(--muted);font-size:12px;line-height:1.65}.error{color:var(--err-text)}
-main{overflow:auto;min-height:100px;background:var(--bg);display:grid;gap:10px}p{margin:0}.choices,.point,.calibration{display:grid;grid-template-columns:minmax(0,1fr) 134px auto;gap:9px;align-items:end}.point{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.calibration{grid-template-columns:1fr 1fr}.motion-attr{background:var(--surface);border-radius:9px;padding:12px;border:1px solid var(--line);display:grid;gap:10px}.attribute-title select{width:135px}.sample{grid-column:1/-1;overflow-wrap:anywhere}.sample label{display:flex;align-items:center;gap:6px}label{display:grid;gap:5px;min-width:0}input[type=number],select{min-width:0;width:100%;box-sizing:border-box;height:33px;font-size:13px}
+main{overflow:auto;min-height:100px;background:var(--bg);display:grid;gap:10px}p{margin:0}.choices,.point,.calibration{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}.point{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.calibration{grid-template-columns:1fr 1fr}.motion-attr{background:var(--surface);border-radius:9px;padding:12px;border:1px solid var(--line);display:grid;gap:10px}.attribute-title select{width:135px}.sample{grid-column:1/-1;overflow-wrap:anywhere}.sample label{display:flex;align-items:center;gap:6px}label{display:grid;gap:5px;min-width:0}input[type=number],select{min-width:0;width:100%;box-sizing:border-box;height:33px;font-size:13px}
 @media(max-width:540px){.choices{grid-template-columns:1fr auto}.choices label:first-child,.point label{grid-column:1/-1}.point{grid-template-columns:1fr}.choices,header,main,footer{padding:10px 12px}.motion-attr{padding:10px}.calibration{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>

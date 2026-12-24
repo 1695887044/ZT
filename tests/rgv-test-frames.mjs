@@ -25,6 +25,20 @@ export function buildTestUpFrame(deviceId, sequence = 1) {
   return frame
 }
 
+export function buildTestDownFrame(deviceId) {
+  const frame = Buffer.alloc(38)
+  frame.set([0xd5, 0x56, 0, 32, 0, 1])
+  frame.writeUInt16BE(deviceId, 6)
+  frame.writeUInt32BE(0x12345678, 8)
+  frame.writeUInt32BE(0x11111111, 12)
+  frame.writeUInt32BE(32, 16)
+  frame.writeUInt16BE(1, 20)
+  frame.writeUInt16BE(2, 22)
+  frame[25] = 1
+  frame.writeUInt16BE(modbusCrc16(frame.subarray(0, -2)), frame.length - 2)
+  return frame
+}
+
 export async function startTestDeviceFeeds(host, port, deviceIds = [1, 2, 3], intervalMs = 300) {
   const sockets = deviceIds.map(() => createConnection({ host, port }))
   try {

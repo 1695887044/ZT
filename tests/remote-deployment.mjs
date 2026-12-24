@@ -61,7 +61,7 @@ test('laptop setup guide matches certificate, trust, network, and signed-upload 
 
 test('remote upgrade manual describes the published full-package version and private-LAN Web setup', () => {
   const manual = read('docs/远程升级中心.md')
-  assert.match(manual, /1\.0\.10 完整发行包根目录附带一键部署工具和\[笔记本远程升级配置指南\]/)
+  assert.match(manual, /1\.0\.12 完整发行包根目录附带一键部署工具和\[笔记本远程升级配置指南\]/)
   assert.match(manual, /Web 管理页设为本机及所有私有 IPv4 网卡可访问/)
   assert.doesNotMatch(manual, /将 Web 管理页设为 `127\.0\.0\.1`/)
 })

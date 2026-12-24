@@ -14,7 +14,8 @@ import { blankDesign, designFile, normalizeDocument, projectFile, readDocument, 
 import { targetsFor, indexesFor } from '../src/motion/route.js'
 import { useMotion } from '../src/motion/useMotion.js'
 
-const original = vehicleLinkExample()
+// 旧样例的整场延时在读取时迁移，后续车型关联操作必须原样保留线路属性。
+const original = projectFile(vehicleLinkExample())
 const old = original.designs[0].document
 const customized = () => ({ manyToMany: true, byPlate: {
   friction: ['rgv-single-head', 'rgv-pin-rack', 'rgv-suspended'], 'pin-rack': ['rgv-pin-rack']

@@ -57,16 +57,17 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
+    <details class="card service-disclosure">
+      <summary class="card-head">
         <div class="head-title">
           <h3>3D 遥测字段映射</h3>
           <span class="hint">全局默认 · 设备绑定弹窗可为单台设备覆盖</span>
         </div>
         <span class="spacer"></span>
-        <button class="btn small ghost" @click="resetTelemetry">恢复默认字段名</button>
-      </div>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
+        <div class="disclosure-actions"><button class="btn small ghost" @click="resetTelemetry">恢复默认字段名</button></div>
         <div class="form-grid">
           <div v-for="f in TELEMETRY_FIELDS" :key="f.key" class="fld span2">
             <label>{{ f.label }}</label>
@@ -76,7 +77,7 @@
         </div>
         <p class="hint-line">3D 车体与实时遥测卡片会按字段名从解析结果中取值；默认值对应内置默认协议的字段名。保存后对后续推送立即生效。</p>
       </div>
-    </div>
+    </details>
 
     <div class="card">
         <div class="card-head">
@@ -100,11 +101,12 @@
         </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
+    <details class="card service-disclosure">
+      <summary class="card-head">
         <h3>原始报文落盘策略</h3>
-        <span class="hint" style="margin-left: auto">每行仅记录 [时间戳] + 原始 HEX</span>
-      </div>
+        <span class="hint disclosure-summary-note">每行仅记录 [时间戳] + 原始 HEX</span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
         <div class="form-grid">
           <div class="fld">
@@ -133,13 +135,14 @@
           文件名格式 <code>{设备标识}_{yyyyMMdd}_{HH}.log</code>，达到大小上限时依次滚动为 <code>_1.log</code>、<code>_2.log</code>…；超过保留时长或容量上限时自动删除 / 覆盖最旧文件（正在写入的当前文件不会被删除）。
         </p>
       </div>
-    </div>
+    </details>
 
-    <div class="card">
-      <div class="card-head">
+    <details class="card service-disclosure">
+      <summary class="card-head">
         <h3>SQLite 最近帧历史</h3>
-        <span class="hint" style="margin-left: auto">控制台回看用的最近帧缓存</span>
-      </div>
+        <span class="hint disclosure-summary-note">控制台回看用的最近帧缓存</span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
         <div class="form-grid">
           <label class="switch">
@@ -158,13 +161,14 @@
         </div>
         <p class="hint-line">条数与天数双限制，哪个先达到就清理更早的记录；保存后对后续新帧立即生效。</p>
       </div>
-    </div>
+    </details>
 
-    <div class="card">
-      <div class="card-head">
+    <details class="card service-disclosure">
+      <summary class="card-head">
         <h3>xPico 模块管理后台</h3>
-        <span class="hint" style="margin-left: auto">扫描、批量配置与「一键登录」共用这份凭据</span>
-      </div>
+        <span class="hint disclosure-summary-note">扫描、批量配置与「一键登录」共用这份凭据</span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
         <div class="form-grid">
           <div class="fld">
@@ -180,13 +184,14 @@
           xPico 240 出厂默认 <code>admin</code> / <code>PASSWORD</code>；改过设备密码后在这里同步一份，xPico 页面的「管理后台」「一键登录」和批量配置都会使用它。
         </p>
       </div>
-    </div>
+    </details>
 
-    <div class="card" v-if="store.status">
-      <div class="card-head">
+    <details class="card service-disclosure" v-if="store.status">
+      <summary class="card-head">
         <h3>运行信息</h3>
         <span class="badge" :class="store.status.isWindowsService ? 'blue' : 'warn'" style="margin-left: auto">{{ store.status.isWindowsService ? 'WINDOWS SERVICE' : 'CONSOLE DEBUG' }}</span>
-      </div>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
         <div class="info-grid">
           <div class="info-item"><span class="k">运行模式</span><span class="v">{{ store.status.isWindowsService ? 'Windows 服务 · ' + store.status.serviceName : '控制台调试模式' }}</span></div>
@@ -200,16 +205,17 @@
           <div class="info-item"><span class="k">在线 / 推送</span><span class="v">{{ store.status.onlineCount }} / {{ store.status.deviceCount }} 设备 · {{ store.status.wsClients }} 连接</span></div>
         </div>
       </div>
-    </div>
+    </details>
 
-    <div class="card" v-if="resourceSnapshot">
-      <div class="card-head">
+    <details class="card service-disclosure" v-if="resourceSnapshot">
+      <summary class="card-head">
         <div class="head-title">
           <h3>系统资源</h3>
           <span class="hint">随服务状态每 5 秒刷新</span>
         </div>
-        <span class="badge blue" style="margin-left:auto">只读</span>
-      </div>
+        <span class="badge blue disclosure-readonly">只读</span>
+        <span class="disclosure-chevron" aria-hidden="true"></span>
+      </summary>
       <div class="card-body">
         <div class="info-grid resource-grid">
           <div class="info-item"><span class="k">服务进程内存</span><span class="v">{{ fmtBytes(resourceSnapshot.process.workingSetBytes) }}</span></div>
@@ -226,7 +232,7 @@
           <div v-if="diskSnapshot" class="info-item"><span class="k">磁盘可用 / 总量</span><span class="v">{{ fmtBytes(diskSnapshot.availableBytes) }} / {{ fmtBytes(diskSnapshot.totalBytes) }}</span></div>
         </div>
       </div>
-    </div>
+    </details>
   </div>
   <div v-else class="card"><div class="empty">正在加载服务配置…</div></div>
 </template>
@@ -346,4 +352,17 @@ onMounted(load)
 @media(min-width:681px) { .tcp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .service-view :deep(.hint-line code) { white-space: normal; overflow-wrap: anywhere; }
 .service-view :deep(.info-item) { min-width: 0; overflow-wrap: anywhere; }
+.service-disclosure > summary { list-style: none; cursor: pointer; user-select: none; }
+.service-disclosure > summary::-webkit-details-marker { display: none; }
+.service-disclosure:not([open]) > summary { border-bottom: 0; }
+.service-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.disclosure-chevron { flex: none; width: 8px; height: 8px; margin-left: 12px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform 0.16s ease; }
+.service-disclosure[open] > summary .disclosure-chevron { transform: rotate(225deg); }
+.disclosure-summary-note { margin-left: auto; text-align: right; }
+.disclosure-readonly { margin-left: auto; }
+.disclosure-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+@media (max-width: 680px) {
+  .disclosure-summary-note { max-width: 48%; white-space: normal; }
+  .service-disclosure .head-title { min-width: 0; }
+}
 </style>

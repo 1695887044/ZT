@@ -1,0 +1,36 @@
+import { build } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+await build({
+  root,
+  configFile: false,
+  define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'process.env': '{}' },
+  publicDir: false,
+  plugins: [vue()],
+  build: {
+    target: 'es2018',
+    outDir: path.join(root, 'public', 'codesys'),
+    emptyOutDir: false,
+    minify: 'esbuild',
+    sourcemap: false,
+    lib: {
+      entry: path.join(root, 'src', 'codesys', 'runtimeEntry.js'),
+      name: 'RgvWebVisuRuntime',
+      formats: ['iife'],
+      fileName: () => 'ViewerRuntime.js',
+      cssFileName: 'ViewerRuntime'
+    },
+    rollupOptions: { output: { inlineDynamicImports: true } }
+  }
+})
+const output = path.join(root, 'public', 'codesys')
+const jsPath = path.join(output, 'ViewerRuntime.js')
+const cssPath = path.join(output, 'ViewerRuntime.css')
+const [runtime, css] = await Promise.all([readFile(jsPath, 'utf8'), readFile(cssPath, 'utf8')])
+await writeFile(jsPath, 'window.process = window.process || { env: {} };' + runtime + '\nwindow.RgvWebVisuRuntime.installStyles(' + JSON.stringify(css) + ');\n', 'utf8')
+await rm(cssPath)
+process.stdout.write('Built public/codesys/ViewerRuntime.js\n')

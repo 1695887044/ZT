@@ -5,6 +5,7 @@
         <div class="strip-title">
           <h3>设备列表</h3>
           <span class="count-chip">{{ mergedDevices.length }}</span>
+          <DeviceProfiles :selected="selectedKey" @profiles="profiles = $event" />
           <button v-if="historyConfig" type="button" class="history-policy" :class="{ disabled: !historyConfig.enabled }"
             :title="historyConfig.enabled ? '每台车最多保留 ' + historyConfig.maxFramesPerDevice + ' 帧或 ' + historyConfig.maxDays + ' 天，先达到的限制生效。点击查看服务配置。' : '点击前往服务配置开启历史帧记录。原始报文文件单独保存。'"
             @click="emit('navigate', 'service')">
@@ -53,7 +54,7 @@
             type="button"
             class="btn small ghost strip-clean"
             :disabled="!offlineCount || clearingOffline"
-            :title="offlineCount ? `剔除 ${offlineCount} 台离线设备，并移除它们的绑定配置（不影响历史报文与原始文件）` : '当前没有离线设备'"
+            :title="offlineCount ? `剔除 ${offlineCount} 台离线设备及绑定配置，保留设备档案和报文` : '当前没有离线设备'"
             @click.stop="clearOfflineDevices"
           >
             {{ clearingOffline ? '清理中…' : `清理离线${offlineCount ? ` (${offlineCount})` : ''}` }}
@@ -73,6 +74,7 @@
           <span class="status-dot" :class="{ on: d.online }"></span>
           <span class="dp-main">
             <b>{{ d.name || d.key }}</b>
+            <small v-if="profiles.has(d.profileKey)" class="profile-model">{{ profiles.get(d.profileKey).model }}</small>
             <small>ID {{ d.key }} · {{ d.remoteIp && d.remoteIp !== '—' ? d.remoteIp : '未连接' }}<template v-if="d.mac"> · {{ d.mac }}</template></small>
           </span>
           <span class="dp-side">
@@ -418,6 +420,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AgvScene from '../components/AgvScene.vue'
 import DisplayConfigModal from '../components/DisplayConfigModal.vue'
 import MonitorWall from '../components/MonitorWall.vue'
+import DeviceProfiles from '../collector/DeviceProfiles.vue'
 import { evaluateDisplayItems, evaluateLamp } from '../monitorDisplay'
 import { get, post, put, del, fmtTime, fmtTimeShort, fmtBytes } from '../api'
 import { store, showToast, setBindings, clearLiveFrames, removeDevice, formatPlcValue } from '../store'
@@ -452,6 +455,7 @@ function emptyOverride() {
 
 let restoreKey = store.pendingMonitorDevice || store.lastMonitorDevice
 const selectedKey = ref('')
+const profiles = ref(new Map())
 store.pendingMonitorDevice = ''
 const historyConfig = ref(null)
 const protocols = ref([])
@@ -487,7 +491,10 @@ function unmatchedOf(key) {
 }
 
 const mergedDevices = computed(() => {
-  const list = store.devices.slice()
+  const list = store.devices.map(d => {
+    const name = profiles.value.get(d.profileKey)?.name
+    return name ? { ...d, name } : d
+  })
   for (const b of store.bindings || []) {
     if (!b.key || /^plc:/i.test(b.key)) continue
     if (!list.some(d => d.key === b.key)) {
@@ -914,7 +921,7 @@ async function clearAllUnmatched() {
 async function removeDeviceItem(device) {
   if (!device || device.online) return
   const label = device.name || device.key
-  if (!window.confirm(`确定剔除离线设备「${label}」吗？\n将同时移除它的绑定配置；历史报文和原始文件不会删除。`)) return
+  if (!window.confirm(`确定剔除离线设备「${label}」吗？\n绑定配置会被移除，设备档案、历史报文和原始文件会保留。`)) return
   try {
     await del(`/api/devices/${encodeURIComponent(device.key)}`)
     removeDevice(device.key)
@@ -927,7 +934,7 @@ async function removeDeviceItem(device) {
 
 async function clearOfflineDevices() {
   if (clearingOffline.value || !offlineCount.value) return
-  if (!window.confirm(`确定剔除全部 ${offlineCount.value} 台离线设备吗？\n将同时移除它们的绑定配置；历史报文和原始文件不会删除。`)) {
+  if (!window.confirm(`确定剔除全部 ${offlineCount.value} 台离线设备吗？\n绑定配置会被移除，设备档案、历史报文和原始文件会保留。`)) {
     closeCtxMenu()
     return
   }
@@ -1031,6 +1038,7 @@ watch(mergedDevices, (list) => {
 </script>
 
 <style scoped>
+.dp-main .profile-model { color: var(--accent-text); font-family: inherit }
 .last-frame { color: var(--muted); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere }
 .last-frame summary { cursor: pointer }
 .last-frame p { margin: 6px 0 }

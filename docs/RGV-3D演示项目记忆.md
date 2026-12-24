@@ -1,6 +1,13 @@
 
 # RGV 双车 3D 演示项目记忆
 
+## 2026-12-25 采集设备档案与工程小车只读来源
+
+- 用户要求自动上报的小车可分别认领车型，采集与工程分开，工程按需读取映射字段。详见[操作、接口和验收说明](现场设备与工程车辆映射.md)。[设备档案](../web/src/collector/DeviceProfiles.vue)按项目保存，监控、单件预览、历史和原有设备绑定保留。硬件 UUID、设备序列号、MAC 和协议车号交叉核对，报文计数器不参与认车。仅 IP 的会话使用临时档案，新增网卡与既有归属冲突时需复核。
+- [工程小车管理](../web/src/twin/VehicleManager.vue)只保存可选的 `liveSource.deviceKey`。[进程内状态适配](../src/RgvCollector/Devices/VehicleSemanticProjection.cs)按设备覆盖及全局配置映射上、下行样本。仅同一运行项目读取，过期、冲突、停用或离线时隐藏读数。现场与设计型号不一致只提示，禁止自动换型、放宽轨道适配或驱动仿真。离线 WebVisu 导出移除现场来源。
+- 本轮本机回环验收通过。[后端档案检查](../tests/DeviceProfiles.Tests/Program.cs) 30 项、[接口回环](../tests/device-profile-contract.mjs)、跨项目采集 6 项和 RFID 5 组通过。工程规则重新导出无内容变化，工程检查 29 项、前端全量 553 项通过。隔离生产构建及 .NET 编译通过。Edge [专项](../web/tests/device-profiles-browser.mjs) 14 项、平台 16 项通过，含重复 MAC、刷新持久化、撤销重做、390 像素窄屏、跨页面双线地图恢复、监控墙和部件库。未部署或连接现场。
+- 未决与下一步依赖各型号的真实上报样本。核对硬件字段名称、车号唯一性、是否可见多张网卡、RFID 方向及速度单位。只有协议车号时无法分辨换车复用车号。普通方案移入另一项目时应重新核对同名设备键。
+
 
 ## 2026-12-24 小项目 PLC 视图与大项目服务器孪生双部署定位
 
@@ -27,6 +34,12 @@
 - 用户实测双击 `一键部署远程升级.cmd` 后闪退。复现确认 Windows PowerShell 5.1 将无 BOM 的中文 `.ps1` 按系统代码页解析，在启动时产生语法错误；旧 `.cmd` 在 GBK 控制台无法可靠传递中文脚本路径。已为部署 `.ps1` 加 UTF-8 BOM，`.cmd` 先切 UTF-8 代码页，并用绝对路径调用系统自带的 Windows PowerShell 5.1。
 - 修复了提权失败提示被 `exit` 绕过而不显示的问题；检测到 `-Elevated` 但无管理员权限时明确中止。安装、监听、防火墙、证书或服务逻辑未改。升级中心和平台网页不受此启动层修复影响。
 - `tests/remote-deployment.mjs` 8/8 通过：包括 GBK cmd 传入中文路径、Windows PowerShell 5.1 解析、错误码与启动拦截。Windows PowerShell 5.1 交互式复现能继续到提权请求；当前会话无管理员权限，未继续注册或修改任何服务/防火墙。本地完整 ZIP 已只替换两个启动文件、重打包并经 Windows ZIP 解压与 `tests/verify-full-release.ps1` 校验（101 项、原 `.rgvupdate` 签名与内容不变）。本地 ZIP SHA-256：`79a8becdd86e6ca0091b69a4d329091dc846677cac7b24e9ffd679656346b827`。用户确认替换现有 1.0.4：已将 GitHub Release v1.0.4 的完整 ZIP 及其 `.sha256` 附件替换为上述哈希，远端 ZIP 大小 `173619891` 字节及附件摘要一致，公开下载校验文本与本地一致；`.rgvupdate`、独立升级器和其余两个校验文件未动。v1.0.4 保持公开、非预发布，标签与版本未变。替换已公开下载包，下载缓存可能短暂保留旧文件，不能以版本号区分两批包，应核对 SHA-256。未创建提交。
+## 2026-12-24 系统升级页内置首次部署 SOP 引导（本机已升 1.0.5）
+
+- 用户反馈远程升级首次部署学习成本高，希望在「系统升级」（`#/upgrade`）检测到未配置升级中心时直接展示 SOP 引导页。已实现：当 `/api/system/update-center` 返回 `configured:false` 时，状态卡下方直接展开 4 步纵向 SOP（标注「笔记本 / 工程电脑」操作位置、参数准备进度、与真实部署状态分离的检查按钮）；已配置页面也保留「首次部署 SOP / 其他电脑授权说明」折叠入口。保留了原有“尚未配置升级中心”标题和唯一“重新检查”按钮，兼容 `tests/update-center.mjs` 断言。
+- SOP 四项降门槛能力：①自动列出工程电脑私网 IPv4，提示固定目录与完整 ZIP；②提供几 KB 的「笔记本证书工具」下载（自含 PowerShell 5.1 BOM 脚本，生成非导出证书并把 64 位 SHA-256 指纹写入 `client-fingerprint.txt`），网页可直接粘贴指纹并自动清洗分隔符；③按来源自动识别笔记本 IP（回环访问时不误填 127.0.0.1，改用当前私有主机名或留空），一键生成预填参数的定制部署 ZIP（ASCII 文件名 `setup-remote-upgrade.cmd` + BOM `.ps1`），脚本自提权、自动修正私有 ACL（根目录关继承、子项单独重置，避免 icacls 对根 `/reset` 重引 Authenticated Users 写权限的坑）、正常停旧免安装进程、备份并配置监听、注册/复用采集服务与防火墙、支持断点续装升级中心；④指引导入 `server.cer` 并一键检查入口。参数存本浏览器 localStorage，纯只读下载接口不在服务端执行任何安装动作。
+- 后端在 `src/RgvCollector/Api/UpdateCenterSetupPackage.cs` 与 `UpdateCenterApi.cs` 新增 `/api/system/update-center/setup-info`、`laptop-cert-tool`、`setup-script`（POST 严格校验私网 IP、本机已分配 IP、姓名、64 位指纹、端口不冲突、≤16KB 请求，拒绝注入字符）；原 `/api/system/update-center` 返回字段完全未变。前端新增 `UpgradeSetupGuide.vue` 与 `platform/upgradeSop.js`（单测 `web/tests/upgrade-sop.test.mjs` 4/4 通过）。顺带修复 `deploy/offline-release.ps1` 与 `deploy/generate-client-cert.ps1` 无 BOM 导致 PowerShell 5.1 中文乱码/解析失败的问题（`tests/remote-deployment.mjs` 9/9 通过）。
+- 验证与交付：`tests/upgrade-sop-api.mjs`（隔离临时端口 + 假目录非提权拦截 + Edge 桌面/390px 下载交互，0 页面错误）全部通过；桌面与移动端截图人工检查无横向溢出或遮挡。本机已用原 DPAPI 密钥（指纹 `b05bab6b...`）签发 1.0.5 full 包并通过 `tests/verify-full-release.ps1`（101 项 ZIP 与 RSA-PSS 86 项签名）。本机实例已通过 `https://192.168.2.165:30122/` 真实 HTTPS 接口从 1.0.4 升级到 1.0.5（升级状态 `succeeded`，`/api/status` 确认 v1.0.5、Windows 服务、TCP 监听正常）。1.0.5 本机 SHA-256：`.rgvupdate` `ee871cda7b0b8f5baaae52a1dff244fc07b4f13a7782c042272bdca675954ca3`，ZIP `4edd5fe1b3511a8b03dea96cebf713ef243b3ccbb109da771ffef37d27618313`，独立升级器 `7e8d87e97bacbb4ac308fff1e0d09905b5129562d097c462dbfbc357fdd36e2c`。GitHub 远程发布暂未发布 1.0.5（远程 v1.0.4 仍是仅修闪退的完整 ZIP，不含 SOP 后端接口），代码改动未提交 Git。
 ## 2026-12-24 本机完成提权部署验收
 
 - 用户确认在本机完成管理员提权部署。安装目录 `C:\RgvCollector`（仅管理员和 SYSTEM 完全控制写入），使用本地已替换的 1.0.4 完整包，复制了原免安装实例 `E:\百度云\RgvCollector-1.0.3-full-win-x64\...` 的 `data` 与自定义 `config`，原 1.0.3 目录保留未删。原 1.0.3 进程通过 `Local\RgvCollector.Stop.<pid>` 正常退出。
@@ -1082,6 +1095,7 @@
 - GitHub Release：[v1.0.10](https://github.com/1695887044/ZT/releases/tag/v1.0.10)（非草稿、非预发布、Latest、target `710d13e`），6 个标准附件远端 digest/大小与本地一致。
 - 本机升级：通过本机升级中心一次执行 1.0.9 → 1.0.10 完整更新成功（任务 `f5462f44a2db4266a86b286e4c1b1f9e`，`step=Check`，约 3.1 秒，**未再出现 exe 占用失败**）。`RgvCollector` 新 PID **37184**，核心 **1.0.10**，`isWindowsService=true`，TCP 30121 正常，`restartRequired=false`；`RgvCollector.exe`/`index.html` 与 1.0.10 发行包哈希一致；`config/service.json` 哈希与升级前一致；`Demo / 测试线` 仍为 V1、21 模块。真实页面只读验收：`#/projects → 打开设计 → 地图绑卡`，主线 3D=19、装配线=2，零页面错误零非 GET。
 - 另按需将本机 `C:\RgvCollector\update-center\RgvUpdateService.exe` 从 1.0.4 升级到 1.0.10（`.rgvupdate` 不更新升级中心自身；用带 BOM 的 PowerShell 提权脚本停 `RgvCollector.Updates`、复制 1.0.10 二进制、启动服务，验证 Running 且 HTTPS `192.168.2.165:30122` 正常 `target.version=1.0.10`）。本机 `C:\RgvCollector\RgvUpdater.exe` 仍是 1.0.9（离线工具，未替换；如需与包一致可手动从 1.0.10 发行目录复制）。升级中心原 1.0.4 文件已被覆盖，无单独备份（完整 ZIP 内即有 1.0.10 版本）。
+
 ## 2026-12-25 前端两批界面整理与逐线直播延时
 
 - 用户说明切轨进轨卡的安装距离可能有偏差，直播画面需要按项目内的具体线路补偿。方案内按稳定线路 ID 保存 `motion.lineDelays`，单位秒，范围 0–60。未单独设置的线路沿用原有 `motion.delay`，旧文件不强制迁移。案例回放沿用原时间轴。现场读卡之间的位置仍是估算，延时不修改卡表、车辆动作或后台采集。
@@ -1089,3 +1103,11 @@
 - 顶栏后台采集进入运行项目通讯配置，刷新后仍保留当前标签页编辑项目。左侧通讯配置回到编辑项目。工程区合并项目与方案，兼容旧 `#/designs` 书签。读写卡独立放在采集区的现场操作下，停车与解除交管集中在吸顶安全条，用记录巡线建图移入读取记录区。
 - 隔离验证通过前端单测 538 项、工程规范 29 项，以及 Edge 界面归属、项目生命周期、模拟直播、案例、导航和平台回归。双线 2.5 秒与 0.7 秒保存回读、同一采样点在不同线路独立播放、320/390 像素读写卡操作区均已验证。未向真实车辆下发指令，实际补偿秒数仍需按各线现场读卡节奏校准。
 - 本机已通过升级中心从 1.0.10 热更新至网页 1.0.11（源码 38279da，任务 a221c20d02694ced83fbec415f54ea4e）。核心仍为 1.0.10，PID 37184、采集任务、采集项目与服务配置哈希均未变化，TCP 30121 在监听。88 项网页文件与签发目录逐项一致。正式页面 Edge 只读检查已覆盖项目与方案、Demo 双线直播、现场操作和监控，无脚本报错，无非 GET 操作。升级包 RgvCollector-1.0.11-web.rgvupdate 以 1.0.10 为基线，SHA-256 为 b929c94b803a2f32e49a22cb376cc54aca29e648cd1acf6eee39944e53c291a0。未包含并行开发的 PLC Web 导出器、设备配置或升级引导。
+
+## 2026-12-25 项目属性与线路属性分开，直播延时归线路
+
+- 用户确认项目和线体各有属性类。前端 `web/src/twin/properties.js` 定义 `ProjectProperties` 和 `LineProperties`。「项目与方案 → 项目概览 → 项目属性」管理名称、编号、客户、现场和备注。「地图编辑 → 轨道库 → 当前线路 → 设置」管理线路名称、板型和直播延时。新增线路默认 0 秒，界面可填 0 至 60 秒，步长 0.1 秒。保存设置后再保存方案，支持撤销、重做。
+- 此项取代 1.0.11 的直播延时编辑方式。地图在 `map.lines[].liveDelay` 记录秒数，每个方案中的线路独立。同线车辆、切轨、附件及负载共享时间，实时报警和采集不延后。直播默认查看地图当前线，可切换查看其他线路，工具栏、左侧面板及部件运行属性中不再编辑直播延时。案例回放仍可独立调节。
+- 读取旧方案时只迁移解析出的副本。优先用线路已有值（含 0），否则按线路 ID 取旧 `motion.lineDelays`，再回退到 `motion.delay`。迁移后不再保存旧逐线字典，`motion.delay` 留给案例和本地调试。旧版页面不识别新线路字段，避免用旧版回存新文件。
+- 按用户要求仅改源码和验证，未提交、未部署。其他功能完成后再一起核对并提交。现场每条线的补偿值仍需结合读卡位置调校。
+- 联合工作区单测 553/553、独立基线加本次改动 539/539、工程规范 29/29 通过。重新导出工程规范无差异，隔离生产构建成功。Edge 回环验证 91 项通过，覆盖项目属性保存、双线 2.5 秒和 0.7 秒、超限拦截、撤销重做、旧方案、项目导入导出、独立回放和只改延时保留全部三项绑定。未向真实设备下发指令。
