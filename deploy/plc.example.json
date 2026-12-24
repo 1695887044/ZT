@@ -1,0 +1,25 @@
+{
+  "enabled": false,
+  "sources": [
+    {
+      "id": "line1", "name": "1 号车", "protocol": "SiemensS7", "intervalMs": 250,
+      "options": { "ip": "127.0.0.1", "port": 102, "cpu": "S1200", "rack": 0, "slot": 0 },
+      "variables": [
+        { "name": "小车状态", "address": "DB1.DBX0.0", "type": "Bool", "bits": { "0": "运行中" } },
+        { "name": "运动方向", "address": "DB1.DBB1", "type": "Byte" },
+        { "name": "速度", "address": "DB1.DBW2", "type": "Int16", "scale": 0.1, "unit": "mm/s" },
+        { "name": "小车报错", "address": "DB1.DBW4", "type": "UInt16" }
+      ]
+    },
+    {
+      "id": "line2", "name": "2 号车", "protocol": "ModbusTcp", "intervalMs": 250,
+      "options": { "ip": "127.0.0.1", "port": 502, "station": 1, "byteOrder": "ABCD" },
+      "variables": [
+        { "name": "小车状态", "address": "40001", "type": "UInt16", "bits": { "0": "运行中", "1": "暂停" } },
+        { "name": "运动方向", "address": "40002", "type": "UInt16" },
+        { "name": "速度", "address": "40003", "type": "Float", "unit": "mm/s" },
+        { "name": "小车警告", "address": "10001", "type": "Bool" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+
+<header>
+  <div class="brand"><span class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 13-7 13 7-13 7zM3 16l13 7 13-7M3 22l13 7 13-7"/></svg></span><h1>RFID 巡线建图</h1><span class="divider"></span><span class="vehicle">RGV-01</span><span class="offline">离线仿真</span></div>
+  <div class="tools"><button id="reset" data-icon="reset" title="重置仿真">重置</button><button id="export" data-icon="download" disabled>导出草稿</button></div>
+</header>
+<main>
+  <div class="summary">
+    <div class="state"><span id="lamp"></span><strong id="status" role="status"></strong><span id="subStatus"></span></div>
+    <div class="stats"><span>已生成 <b id="segmentsCount">0 段</b></span><span>全线 <b id="totalDistance">0 m</b></span><span><i class="rfid dot"></i>RFID <b id="rfidCount">0 张</b></span><span><i class="mark dot"></i>Mark <b id="markCount">0 个</b></span><span id="latest">最近 UID <b id="lastUid">—</b></span></div>
+  </div>
+  <div class="layout">
+    <aside aria-label="车辆操作">
+      <button id="forward" data-icon="play">前进</button>
+      <button id="stop" data-icon="stop" disabled>停车</button>
+    </aside>
+    <section class="workspace" aria-label="三维巡线工作区">
+      <div id="mapPanel">
+        <canvas id="map" aria-label="三维轨道。拖动旋转，滚轮缩放，右键平移。点选或拖动 RFID 与 Mark。"></canvas>
+        <svg id="leaders" aria-hidden="true"></svg><div id="labels"></div>
+        <div class="topbar">
+          <div class="segment panel">
+            <select id="segment" aria-label="选择轨段"></select>
+            <button id="editLength" title="修改轨段长度"></button>
+          </div>
+          <div class="view panel">
+            <button id="three" title="恢复三维视角" data-icon="cube">3D</button><button id="top" title="俯视轨道">俯视</button><span class="divider"></span>
+            <button id="fit" title="显示全线" data-icon="fit">全线</button><button id="focus" title="聚焦当前轨段">本段</button>
+          </div>
+        </div>
+        <div class="view-tools panel">
+          <button id="zoomIn" title="放大" aria-label="放大" data-icon="plus"></button><button id="zoomOut" title="缩小" aria-label="缩小" data-icon="minus"></button>
+          <button id="locate" title="放大选中点" aria-label="放大选中点" data-icon="locate"></button>
+          <button id="showLabels" title="显示或隐藏标注" aria-label="显示或隐藏标注" aria-pressed="true" data-icon="tag"></button>
+        </div>
+        <div class="map-bottom"><div class="legend"><span><i class="dot rfid"></i>RFID</span><span><i class="dot mark"></i>Mark</span><span><i class="dash"></i>当前轨段</span></div><div id="scale"></div></div>
+        <div class="notice" id="note" hidden></div><div id="renderError" role="alert" hidden></div>
+      </div>
+      <section class="dock" aria-label="点位微调">
+        <div class="dock-heading">
+          <div class="row"><h2 id="dockTitle">点位微调</h2><span id="detail"></span></div>
+          <div class="row editActions"><button id="undo" title="撤销上次调整 (Ctrl+Z)" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做 (Ctrl+Y)" aria-label="重做" data-icon="redo"></button><span class="divider"></span><button id="restorePoint" data-icon="reset">恢复估算</button><button id="even" data-icon="equal">等距排列</button></div>
+        </div>
+        <div id="editor">
+          <div class="picker"><label for="pointSelect">当前点位</label><div class="input-group"><button id="before" data-icon="left" title="上一点" aria-label="上一点"></button><select id="pointSelect"></select><button id="after" data-icon="right" title="下一点" aria-label="下一点"></button></div></div>
+          <label class="field">距段起点<span><input type="number" inputmode="numeric" id="position" min="0" step="1" required><em>mm</em></span></label>
+          <label class="field"><span id="prevText">距前卡</span><span><input type="number" inputmode="numeric" id="prev" min="0" step="1" required><em>mm</em></span></label>
+          <label class="field"><span id="nextText">距后卡</span><span><input type="number" inputmode="numeric" id="next" min="0" step="1" required><em>mm</em></span></label>
+          <div class="spacing"><label for="scope">间距基准</label><select id="scope"><option value="same">同类点位</option><option value="all">全部点位</option></select></div>
+        </div>
+        <div id="feedback"><span id="estimate"></span><span id="editMessage" role="status"></span></div>
+      </section>
+    </section>
+  </div>
+  <footer><span class="mouse" data-icon="mouse">拖动画面旋转 · 右键平移 · 滚轮缩放</span><span id="tips">拖动标签沿轨调整，点击间距数字可修改。单位为 mm。</span></footer>
+</main>
+<dialog id="trackDialog" aria-labelledby="trackTitle">
+  <form id="trackForm">
+    <h2 id="trackTitle">选择本趟轨道</h2>
+    <label>轨道类型<select id="type"></select></label>
+    <label id="routeField">方向或位置<select id="route"></select></label>
+    <p id="trackHint"></p>
+    <div class="dialog-actions"><button id="cancel" type="button">取消</button><button class="primary" id="confirm" data-icon="play">确定并前进</button></div>
+  </form>
+</dialog>
+<dialog id="lengthDialog" aria-labelledby="lengthTitle">
+  <form id="lengthForm" novalidate>
+    <h2 id="lengthTitle">调整轨段长度</h2>
+    <label>轨段长度（mm）<input id="length" type="number" step="1" min="1" required></label>
+    <p id="lengthHint"></p><p id="lengthError" role="alert" hidden></p>
+    <div class="dialog-actions"><button id="cancelLength" type="button">取消</button><button class="primary" id="saveLength">应用长度</button></div>
+  </form>
+</dialog>
+<dialog id="resetDialog" aria-labelledby="resetTitle"><h2 id="resetTitle">重置本次仿真？</h2><p>本页的轨段记录与调整将一起清除。需要保留时，请先导出草稿。</p><div class="dialog-actions"><button id="cancelReset">取消</button><button id="confirmReset" class="danger">重置仿真</button></div></dialog>

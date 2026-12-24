@@ -1,0 +1,96 @@
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { readFile, writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+export async function testCad({ click, check, evaluate, count, wait, waitFor, attr, shot, send, webRoot, profileDir }) {
+  const sample = resolve(webRoot,'../docs/examples/rgv-cad-v1')
+  const single = resolve(sample,'DEMO-01_R01.dxf'), mixed = resolve(sample,'DEMO-02_R01.dxf')
+  const broken = resolve(profileDir,'broken.dxf')
+  await writeFile(broken,(await readFile(single,'utf8')).replace('RGV-CAD-1','RGV-CAD-0'))
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:profileDir})
+  const open = async () => {
+    await click('[data-open-cad]')
+    await waitFor(()=>count('dialog.cad[open]'),'CAD dialog',5000)
+  }
+  async function choose(path) {
+    const {root} = await send('DOM.getDocument')
+    const {nodeId} = await send('DOM.querySelector',{nodeId:root.nodeId,selector:'.cad input[type=file]'})
+    await send('DOM.setFileInputFiles',{nodeId,files:[path]})
+    await waitFor(()=>count('[data-cad-result], .cad [role=alert]'),'file read',5000)
+    await wait(180)
+  }
+  async function button(label) {
+    const ok = await evaluate('(()=>{const btn=[...document.querySelectorAll("button")].find(e=>e.offsetWidth && e.innerText.trim()==='+JSON.stringify(label)+');if(!btn)return false;btn.click();return true})()')
+    if (!ok) throw new Error('未找到按钮 '+label)
+    await wait(350)
+  }
+  const expected = async file => JSON.parse(await readFile(resolve(sample,file),'utf8'))
+  await open()
+  await choose(single)
+  check('单线闭环及几何读数',(await attr('[data-cad-result]','innerText')).includes('13200 mm'))
+  await click('[data-cad-apply]')
+  check('首次生成 4 件和 2 个点',await count('.me-track-group')===4 && await count('.me-attachment')===2)
+  await open()
+  await choose(mixed)
+  await choose(broken)
+  check('错误图无应用按钮，旧图不变',await count('[data-cad-apply]')===0 && await count('.me-track-group')===4 && (await attr('.cad [role=alert]','innerText')).includes('协议'))
+  await click('[data-cad-close]')
+  await open()
+  await choose(mixed)
+  check('预览双线期间原图未变',await count('.cad section.line')===2 && await count('.me-track-group')===4)
+  await shot('01-import.png')
+  await click('[data-cad-config]')
+  await click('[data-cad-map]')
+  for (const k of ['config','map']) {
+    const file = 'DEMO-02_R01.'+k+'.json'
+    const data = await waitFor(()=>readFile(resolve(profileDir,file),'utf8'),'下载 '+k,5000)
+    assert.deepEqual(JSON.parse(data),await expected(file))
+    check('下载与样例一致 '+k,true)
+  }
+  await click('[data-cad-apply]')
+  check('替换为双线',await count('.me-track-group')===5 && await count('[data-background-line]')===2)
+  await click('[aria-label="撤销"]')
+  check('一步撤销恢复单线',await count('.me-track-group')===4 && await count('[data-line-select] option')===1)
+  await click('[aria-label="重做"]')
+  await click('[data-show-files]')
+  await button('导入 / 导出')
+  const current = JSON.parse(await attr('[aria-label="地图 JSON"]','value'))
+  assert.deepEqual(current,await expected('DEMO-02_R01.map.json'))
+  check('重做后整张地图、配置与信息牌一致',true)
+  await button('导入 / 导出')
+  await shot('02-map.png')
+  await button('3D 预览')
+  await waitFor(()=>count('[data-running-lines="0"]'),'3D preview',6000)
+  await wait(760)
+  await shot('03-preview.png')
+  check('静态三维显示两线',await count('[data-plan-id]')===2)
+  await button('试运行当前拼装')
+  await waitFor(()=>count('[data-running-lines="2"]'),'run',6000)
+  const travel = () => evaluate('Array.from(document.querySelectorAll("[data-travel]"),e=>e.innerText)')
+  const initial = await travel()
+  const advanced = await waitFor(async()=>{
+    const now = await travel()
+    return now.length === 2 && now.every((s,i) => s !== initial[i]) && now
+  },'两辆仿真车的里程分别变化',30000)
+  check('两车里程分别推进',true,initial.join(' / ')+' → '+advanced.join(' / '))
+  check('闭环和直轨同时试运行',(await attr('.line-summary','innerText')).includes('直轨往返'))
+  await button('暂停')
+  await wait(450)
+  await shot('04-run.png')
+  await button('返回地图')
+  await send('Emulation.setDeviceMetricsOverride',{width:760,height:900,deviceScaleFactor:1,mobile:false})
+  await waitFor(()=>evaluate('window.innerWidth===760 && document.querySelector("[data-open-cad]").getBoundingClientRect().x<760'),'窄屏布局')
+  await wait(650)
+  await open()
+  await click('[data-cad-demo]')
+  check('窄屏 CAD 预览无横溢',await attr('.cad .body','scrollWidth')<=await attr('.cad .body','clientWidth'))
+  await shot('05-narrow.png')
+  await send('Page.navigate',{url:pathToFileURL(resolve(sample,'CAD轨道建图工具.html')).href})
+  await waitFor(()=>count('main.cad'),'offline page',6000)
+  await choose(single)
+  check('直接打开离线文件可读单线',await count('.cad section.line')===1 && await count('[data-cad-apply]')===0)
+  await click('[data-cad-demo]')
+  check('离线内置样例可解析',await count('.cad section.line')===2)
+  await shot('06-offline.png')
+}

@@ -1,0 +1,128 @@
+{
+  "serviceName": "RgvCollector",
+  "defaultProtocolId": "proto_default",
+  "identityMode": "field",
+  "tcp": {
+    "listenAddress": "0.0.0.0",
+    "port": 30000
+  },
+  "web": {
+    "listenAddress": "0.0.0.0",
+    "port": 30010
+  },
+  "storage": {
+    "rootDir": "data",
+    "segmentByHour": true,
+    "retentionDays": 7,
+    "maxFileSizeMB": 50,
+    "maxStorageMBPerDevice": 512
+  },
+  "history": {
+    "enabled": true,
+    "maxFramesPerDevice": 500,
+    "maxDays": 3
+  },
+  "telemetry": {
+    "statusField": "????",
+    "directionField": "????",
+    "currentRfidField": "??RFID",
+    "targetRfidField": "???RFID",
+    "speedField": "??",
+    "warningField": "????",
+    "errorField": "????",
+    "taskStatusField": "??????"
+  },
+  "monitorDisplay": {
+    "configured": true,
+    "items": [
+      {
+        "id": "md-direction",
+        "label": "????",
+        "sourceType": "field",
+        "templateId": "",
+        "fieldName": "????",
+        "expression": "",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": []
+      },
+      {
+        "id": "md-speed",
+        "label": "????",
+        "sourceType": "field",
+        "templateId": "",
+        "fieldName": "??",
+        "expression": "",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": []
+      },
+      {
+        "id": "md-rfid-current",
+        "label": "?? RFID",
+        "sourceType": "field",
+        "templateId": "",
+        "fieldName": "??RFID",
+        "expression": "",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": []
+      },
+      {
+        "id": "md-rfid-target",
+        "label": "??? RFID",
+        "sourceType": "field",
+        "templateId": "",
+        "fieldName": "???RFID",
+        "expression": "",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": []
+      },
+      {
+        "id": "md-task",
+        "label": "??????",
+        "sourceType": "field",
+        "templateId": "",
+        "fieldName": "??????",
+        "expression": "",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": []
+      },
+      {
+        "id": "md-alarm",
+        "label": "?? / ??",
+        "sourceType": "expr",
+        "templateId": "",
+        "fieldName": "",
+        "expression": "num(\"????\") > 0 ? '????' : (num(\"????\") > 0 ? '????' : '??')",
+        "format": "auto",
+        "decimals": -1,
+        "unit": "",
+        "rules": [
+          {
+            "condition": "value == '????'",
+            "level": "err",
+            "text": "????"
+          },
+          {
+            "condition": "value == '????'",
+            "level": "warn",
+            "text": "????"
+          }
+        ]
+      }
+    ],
+    "lampRules": []
+  },
+  "xpico": {
+    "username": "admin",
+    "password": "PASSWORD"
+  }
+}

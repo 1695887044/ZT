@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>XpicoModule.Tests</RootNamespace>
+    <AssemblyName>XpicoModule.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\XpicoModule\XpicoModule.csproj" />
+    <ProjectReference Include="..\..\tools\XpicoSimulator\XpicoSimulator.csproj" />
+  </ItemGroup>
+
+</Project>

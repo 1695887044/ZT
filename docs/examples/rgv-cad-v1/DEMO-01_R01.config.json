@@ -1,0 +1,103 @@
+{
+  "spec": "RGV-CAD-1",
+  "project": "DEMO-01",
+  "revision": "R01",
+  "units": "mm",
+  "cadOrigin": {
+    "x": 0,
+    "y": 500
+  },
+  "lines": [
+    {
+      "id": "L01",
+      "name": "L01 · DEMO-01 R01",
+      "plateId": "friction",
+      "vehicle": {
+        "id": "RGV-01",
+        "driveType": "friction"
+      },
+      "flow": "clockwise",
+      "x": 0,
+      "z": 0,
+      "width": 7200,
+      "pitch": 500,
+      "segments": [
+        {
+          "module": "L01-U1",
+          "type": "straight",
+          "x": 600,
+          "z": 0,
+          "length": 6000
+        },
+        {
+          "module": "L01-TR",
+          "type": "end-transfer",
+          "x": 6600,
+          "z": 0,
+          "length": 600
+        },
+        {
+          "module": "L01-D1",
+          "type": "straight",
+          "x": 600,
+          "z": 500,
+          "length": 6000
+        },
+        {
+          "module": "L01-TL",
+          "type": "end-transfer",
+          "x": 0,
+          "z": 500,
+          "length": 600
+        }
+      ],
+      "points": [
+        {
+          "module": "L01-U1",
+          "x": 1800,
+          "z": 0,
+          "offset": 1200,
+          "kind": "station",
+          "id": "P"
+        },
+        {
+          "module": "L01-U1",
+          "x": 3100,
+          "z": 0,
+          "offset": 2500,
+          "kind": "rfid",
+          "id": "0001",
+          "side": "left"
+        },
+        {
+          "module": "L01-D1",
+          "x": 4050,
+          "z": 500,
+          "offset": 3450,
+          "kind": "rfid",
+          "id": "0002",
+          "side": "right"
+        },
+        {
+          "module": "L01-D1",
+          "x": 5400,
+          "z": 500,
+          "offset": 4800,
+          "kind": "station",
+          "id": "A"
+        }
+      ],
+      "route": {
+        "state": "闭环",
+        "length": 13200,
+        "modules": [
+          "L01-U1",
+          "L01-TR",
+          "L01-D1",
+          "L01-TL"
+        ],
+        "connections": 4
+      }
+    }
+  ]
+}

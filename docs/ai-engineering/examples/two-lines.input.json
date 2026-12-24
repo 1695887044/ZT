@@ -1,0 +1,231 @@
+{
+  "spec": "rgv.project/v1",
+  "status": "ready",
+  "project": "DEMO-02",
+  "revision": "R01",
+  "units": "mm",
+  "drawings": [
+    {
+      "id": "DEMO-02_R01",
+      "title": "RGV-CAD-1 线路布置图",
+      "project": "DEMO-02",
+      "revision": "R01"
+    }
+  ],
+  "lines": [
+    {
+      "id": "L01",
+      "name": "L01 · DEMO-02 R01",
+      "plateId": "friction",
+      "vehicle": {
+        "id": "RGV-01",
+        "driveType": "friction",
+        "partId": "rgv-dual"
+      },
+      "evidence": {
+        "sheet": "DEMO-02_R01",
+        "location": "RGV_INFO / RGV_LINE L01"
+      },
+      "origin": {
+        "x": 2100,
+        "y": 0,
+        "z": 0,
+        "yawDeg": 90
+      },
+      "tracks": [
+        {
+          "id": "L01-U1",
+          "partId": "track-straight",
+          "params": {
+            "length": 3000,
+            "slopeDeg": 0
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L01 上直轨1 / L01-U1"
+          },
+          "station": {
+            "key": "P",
+            "offset": -300,
+            "evidence": {
+              "sheet": "DEMO-02_R01",
+              "location": "L01-U1 RGV_P"
+            }
+          },
+          "attachments": [
+            {
+              "id": "0001",
+              "partId": "attachment-rfid",
+              "pathId": "through",
+              "offset": 2500,
+              "side": "left",
+              "evidence": {
+                "sheet": "DEMO-02_R01",
+                "location": "L01-U1 rfid 0001"
+              }
+            }
+          ]
+        },
+        {
+          "id": "L01-U2",
+          "partId": "track-straight",
+          "params": {
+            "length": 3000,
+            "slopeDeg": 0
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L01 上直轨2 / L01-U2"
+          }
+        },
+        {
+          "id": "L01-TR",
+          "partId": "track-end-transfer",
+          "params": {
+            "pitch": 500,
+            "length": 600
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L01 右端切轨 / L01-TR"
+          }
+        },
+        {
+          "id": "L01-D1",
+          "partId": "track-straight",
+          "params": {
+            "length": 6000,
+            "slopeDeg": 0
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L01 下直轨1 / L01-D1"
+          },
+          "station": {
+            "key": "A",
+            "offset": 1800,
+            "evidence": {
+              "sheet": "DEMO-02_R01",
+              "location": "L01-D1 RGV_A"
+            }
+          },
+          "attachments": [
+            {
+              "id": "0002",
+              "partId": "attachment-rfid",
+              "pathId": "through",
+              "offset": 3450,
+              "side": "right",
+              "evidence": {
+                "sheet": "DEMO-02_R01",
+                "location": "L01-D1 rfid 0002"
+              }
+            }
+          ]
+        },
+        {
+          "id": "L01-TL",
+          "partId": "track-end-transfer",
+          "params": {
+            "pitch": 500,
+            "length": 600
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L01 左端切轨 / L01-TL"
+          }
+        }
+      ],
+      "links": [
+        [
+          "L01-TL:lane2",
+          "L01-U1:in"
+        ],
+        [
+          "L01-U1:out",
+          "L01-U2:in"
+        ],
+        [
+          "L01-TR:lane1",
+          "L01-U2:out"
+        ],
+        [
+          "L01-D1:out",
+          "L01-TR:lane2"
+        ],
+        [
+          "L01-D1:in",
+          "L01-TL:lane1"
+        ]
+      ],
+      "openPorts": []
+    },
+    {
+      "id": "L02",
+      "name": "L02 · DEMO-02 R01",
+      "plateId": "pin-rack",
+      "vehicle": {
+        "id": "RGV-02",
+        "driveType": "pin-rack",
+        "partId": "rgv-pin-rack"
+      },
+      "evidence": {
+        "sheet": "DEMO-02_R01",
+        "location": "RGV_INFO / RGV_LINE L02"
+      },
+      "origin": {
+        "x": 1800,
+        "y": 0,
+        "z": 2000,
+        "yawDeg": 90
+      },
+      "tracks": [
+        {
+          "id": "L02-U1",
+          "partId": "track-pin-rack",
+          "params": {
+            "length": 2400
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L02 销齿直轨1 / L02-U1"
+          },
+          "attachments": [
+            {
+              "id": "0003",
+              "partId": "attachment-rfid",
+              "pathId": "through",
+              "offset": 1700,
+              "side": "left",
+              "evidence": {
+                "sheet": "DEMO-02_R01",
+                "location": "L02-U1 rfid 0003"
+              }
+            }
+          ]
+        },
+        {
+          "id": "L02-U2",
+          "partId": "track-pin-rack",
+          "params": {
+            "length": 3600
+          },
+          "evidence": {
+            "sheet": "DEMO-02_R01",
+            "location": "L02 销齿直轨2 / L02-U2"
+          }
+        }
+      ],
+      "links": [
+        [
+          "L02-U1:out",
+          "L02-U2:in"
+        ]
+      ],
+      "openPorts": [
+        "L02-U1:in",
+        "L02-U2:out"
+      ]
+    }
+  ]
+}

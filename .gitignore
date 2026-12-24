@@ -1,0 +1,75 @@
+# Build and dependency output
+**/bin/
+**/obj/
+**/node_modules/
+**/.build-tmp/
+**/coverage/
+**/.vite/
+
+# Runtime data, captures, and logs
+**/data/
+**/logs/
+**/raw/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+**/*.dmp
+
+# Local deployment and temporary work
+.local/
+dist/
+tmp/
+release/
+.tmp/
+.tmp-*/
+.agent-teams/
+.protocol-backups/
+web-build.log
+nohup.out
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+**/secrets*.json
+**/*credentials*
+**/*secret*
+
+# Local exports and historical verification archives
+/output/
+docs/code-changes/
+
+# Third-party VisionMaster binaries are supplied separately
+/lib/VisionMaster/
+
+# Generated frontend bundles and temporary build work
+/src/RgvCollector/wwwroot/assets/
+/web/.codex-build-tmp/
+/web/.tmp-build*/
+/web/tests/rgv-single-head-preview.html
+
+# Root scratch files and local device configuration
+/.tmp*
+/layout_object.cc
+/SmartCar-TCP-C5D5.protocol.json
+
+# Keep only the sanitized CAD fixtures used by source and tests from examples.
+/docs/examples/*
+!/docs/examples/rgv-cad-v1/
+/docs/examples/rgv-cad-v1/*
+!/docs/examples/rgv-cad-v1/DEMO-01_R01.config.json
+!/docs/examples/rgv-cad-v1/DEMO-01_R01.dxf
+!/docs/examples/rgv-cad-v1/DEMO-01_R01.map.json
+!/docs/examples/rgv-cad-v1/DEMO-02_R01.config.json
+!/docs/examples/rgv-cad-v1/DEMO-02_R01.dxf
+!/docs/examples/rgv-cad-v1/DEMO-02_R01.map.json
+!/docs/examples/rgv-cad-v2/
+/docs/examples/rgv-cad-v2/*
+!/docs/examples/rgv-cad-v2/DEMO-03_R01.config.json
+!/docs/examples/rgv-cad-v2/DEMO-03_R01.dxf
+!/docs/examples/rgv-cad-v2/DEMO-03_R01.map.json
+!/docs/examples/rgv-cad-v2/DEMO-03_R01.project.json
+
+/web/.tmp*

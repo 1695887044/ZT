@@ -1,0 +1,403 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RGV 工程识图结果 v1",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/ready"
+    },
+    {
+      "$ref": "#/definitions/review"
+    }
+  ],
+  "definitions": {
+    "ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spec": {
+          "const": "rgv.project/v1"
+        },
+        "status": {
+          "const": "ready"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "units": {
+          "const": "mm"
+        },
+        "drawings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "title": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "project": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "project",
+              "revision"
+            ]
+          },
+          "minItems": 1
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/line"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "spec",
+        "status",
+        "project",
+        "revision",
+        "units",
+        "drawings",
+        "lines"
+      ]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spec": {
+          "const": "rgv.project/v1"
+        },
+        "status": {
+          "const": "review"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "question": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "source",
+              "field",
+              "reason",
+              "question"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "spec",
+        "status",
+        "issues"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sheet": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "location": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "sheet",
+        "location"
+      ]
+    },
+    "vehicle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "partId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "driveType": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "partId",
+        "driveType"
+      ]
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 64
+        },
+        "plateId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "evidence": {
+          "$ref": "#/definitions/evidence"
+        },
+        "vehicle": {
+          "$ref": "#/definitions/vehicle"
+        },
+        "vehicles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/vehicle"
+          },
+          "minItems": 1
+        },
+        "origin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "yawDeg": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z",
+            "yawDeg"
+          ]
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/track"
+          },
+          "minItems": 1
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^\\s:]+:[^\\s:]+$"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "minItems": 0
+        },
+        "openPorts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s:]+:[^\\s:]+$"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "plateId",
+        "evidence",
+        "origin",
+        "tracks",
+        "links",
+        "openPorts"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "vehicle": true
+          },
+          "required": [
+            "vehicle"
+          ]
+        },
+        {
+          "properties": {
+            "vehicles": true
+          },
+          "required": [
+            "vehicles"
+          ]
+        }
+      ]
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "partId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "evidence": {
+          "$ref": "#/definitions/evidence"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "station": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "enum": [
+                "P",
+                "A",
+                "B"
+              ]
+            },
+            "offset": {
+              "type": "number"
+            },
+            "evidence": {
+              "$ref": "#/definitions/evidence"
+            }
+          },
+          "required": [
+            "key",
+            "offset",
+            "evidence"
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/attachment"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "partId",
+        "evidence",
+        "params"
+      ]
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 80
+        },
+        "partId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "pathId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "offset": {
+          "type": "number",
+          "minimum": 0
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/definitions/evidence"
+        }
+      },
+      "required": [
+        "id",
+        "partId",
+        "pathId",
+        "offset",
+        "evidence"
+      ]
+    }
+  }
+}

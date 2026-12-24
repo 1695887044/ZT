@@ -1,0 +1,107 @@
+{
+  "id": "side-lift",
+  "name": "侧挂升降双夹爪",
+  "category": "payload",
+  "capability": "plugin",
+  "source": "deploy/payloads/side-lift.payload.js",
+  "parameters": {
+    "liftTravel": {
+      "type": "number",
+      "role": "fixed",
+      "label": "三级升降总行程",
+      "unit": "mm",
+      "value": 1000
+    },
+    "jawTravel": {
+      "type": "number",
+      "role": "fixed",
+      "label": "单指内移行程（示意）",
+      "unit": "mm",
+      "value": 22
+    },
+    "clampPitch": {
+      "type": "number",
+      "role": "fixed",
+      "label": "两夹座中心距（示意）",
+      "unit": "mm",
+      "value": 108
+    },
+    "outerStroke": {
+      "type": "number",
+      "role": "fixed",
+      "label": "外柱行程（示意）",
+      "unit": "mm",
+      "value": 320
+    },
+    "middleStroke": {
+      "type": "number",
+      "role": "fixed",
+      "label": "中柱行程（示意）",
+      "unit": "mm",
+      "value": 340
+    },
+    "innerStroke": {
+      "type": "number",
+      "role": "fixed",
+      "label": "内柱行程（示意）",
+      "unit": "mm",
+      "value": 340
+    },
+    "reachTravel": {
+      "type": "number",
+      "role": "fixed",
+      "label": "左右夹爪各自外伸行程（示意）",
+      "unit": "mm",
+      "value": 120
+    }
+  },
+  "connections": {
+    "type": "plugin",
+    "apiVersion": 1,
+    "anchor": "side-mount",
+    "readOnly": true,
+    "fields": [
+      {
+        "key": "height",
+        "label": "升降高度",
+        "type": "number",
+        "unit": "mm",
+        "optional": false
+      },
+      {
+        "key": "grip",
+        "label": "夹爪闭合",
+        "type": "boolean",
+        "unit": "",
+        "optional": false
+      },
+      {
+        "key": "leftReach",
+        "label": "左爪伸出",
+        "type": "number",
+        "unit": "mm",
+        "optional": true
+      },
+      {
+        "key": "rightReach",
+        "label": "右爪伸出",
+        "type": "number",
+        "unit": "mm",
+        "optional": true
+      }
+    ]
+  },
+  "compatibility": {
+    "hostIds": [
+      "rgv-side-mounted"
+    ]
+  },
+  "display": {
+    "previewId": "side-lift",
+    "badge": "action",
+    "map2d": false,
+    "map3d": false,
+    "sign": null,
+    "whenInvalid": "freeze"
+  }
+}

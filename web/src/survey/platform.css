@@ -1,0 +1,13 @@
+:host{--edge:14px;display:block;min-width:0;container-type:inline-size;color-scheme:light}
+header{height:auto;min-height:52px;padding-block:8px;flex-wrap:wrap}
+header h1{font-size:17px}header .logo{display:none}.brand{gap:9px}
+header .tools{flex-wrap:wrap;gap:6px}header button{font-size:12px;padding:5px 9px;min-height:32px}
+header #export:enabled{color:#e4eeff;background:transparent}header #export:hover:enabled{color:var(--navy);background:white}
+header [data-survey-apply]{background:#2b70df;color:white;border-color:#ffffff30}
+header [data-survey-apply]:disabled{background:#ffffff0a;color:#9aadc4}
+.summary{min-height:54px}#mapPanel{height:clamp(380px,calc(100dvh - 406px),1040px)}
+main{max-width:none}.layout{gap:12px}aside{flex-basis:106px}aside button{min-height:75px;font-size:17px}
+@container(max-width:1150px){#latest{display:none}.vehicle,.brand .divider{display:none}.tools button{padding-inline:7px}}
+@container(max-width:990px){.summary{gap:5px}.stats{font-size:12px;gap:10px}.tools .icon{display:none}.dock{padding-inline:10px}aside{flex-basis:85px}}
+@container(max-width:795px){header{gap:7px}header .tools{gap:4px}header button{font-size:12px}aside button{min-height:43px}#mapPanel{height:clamp(360px,47dvh,600px)}}
+@container(max-width:575px){header .tools{flex:1 1 100%}.summary{min-height:0}header .brand .offline{display:flex}main{padding-inline:7px}.stats{gap:7px}header{padding-inline:9px}header button{min-height:29px;padding:4px 6px}.dock{padding-inline:7px}}

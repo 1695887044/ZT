@@ -1,0 +1,6 @@
+# Suggested LFS patterns for reviewed, intentional source assets only.
+# Install Git LFS and run: git lfs track "*.step" "*.stp" "*.glb" "*.zip"
+# Keep runtime captures, release bundles, databases, and build output out of Git.
+*.step
+*.stp
+*.glb

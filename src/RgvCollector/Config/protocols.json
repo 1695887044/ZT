@@ -1,0 +1,2852 @@
+{
+  "app": "frame-parser",
+  "schema": 3,
+  "activeProfile": "proto_default",
+  "profiles": [
+    {
+      "id": "proto_default",
+      "name": "默认协议",
+      "lineRegex": "",
+      "lineRegexSkip": false,
+      "deviceIdField": "小车ID",
+      "templates": [
+        {
+          "id": "up",
+          "name": "上行帧",
+          "direction": "TX",
+          "match": "C5 56",
+          "matchOffset": 0,
+          "fixedChecks": [],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "按 PLC 发送代码整理：普通帧 32 字节（数据区 26），读写帧 232 字节（数据区 226）",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xC5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "普通帧 0x001A（26），读写帧 0x00E2（226）",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "Write_Num，高位在前，0~255 递增",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目标RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "位移距离",
+              "offset": 12,
+              "size": 4,
+              "type": "u",
+              "endian": "be",
+              "unit": "mm",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 16,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "速度",
+              "offset": 17,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "JOG 速度，代码限制在 2~10",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "触发标志",
+              "offset": 19,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 运动触发 / bit1 Mark 标志 / bit2 任务取消 / bit3 使能",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "运动触发",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "Mark标志",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "任务取消",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "使能",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "运动暂停",
+              "offset": 20,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=否\n1=暂停",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "JOG",
+              "offset": 21,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=点动",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "控制标志",
+              "offset": 22,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 低速模式 / bit1 通行权标记 / bit2 释放Mark / bit3 车载IO模式 / bit4 数据分析 / bit5 重启 / bit6 心跳",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "低速模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "通行权标记",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "释放Mark",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "车载IO模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "数据分析",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "小车重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "心跳标记",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "保留",
+              "offset": 23,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "通行权区域",
+              "offset": 24,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_1",
+              "offset": 26,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_2",
+              "offset": 27,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据操作码",
+              "offset": 28,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=无\n1=读取数据\n2=写入数据",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据内容",
+              "offset": 30,
+              "size": 200,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "读写帧的 200 字节数据区；普通帧没有这一段",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "down",
+          "name": "下行帧",
+          "direction": "RX",
+          "match": "D5 56",
+          "matchOffset": 0,
+          "fixedChecks": [],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "按 PLC 接收代码整理：普通帧 38 字节、分析帧 69 字节、读写帧 238/269 字节",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xD5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "0x0020 / 0x003F / 0x00E8 / 0x0107",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "当前RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目的地RFID",
+              "offset": 12,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车状态",
+              "offset": 16,
+              "size": 4,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "32 位状态字，含义见下方位定义",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "到达工作点",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "到达停车位",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "暂停",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "请求通行",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "运行中",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "光电停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 7,
+                  "name": "手动停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 13,
+                  "name": "丢失位置",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 18,
+                  "name": "无基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 19,
+                  "name": "找到基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 26,
+                  "name": "心跳",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "小车警告",
+              "offset": 20,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "WarningSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车报错",
+              "offset": 22,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ErrorSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "任务执行状态",
+              "offset": 24,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "15=未到达工作点",
+              "note": "取值 0~15；0x0F 表示未到达工作点",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 25,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "保留",
+              "offset": 26,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO输入1",
+              "offset": 30,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO输入2",
+              "offset": 31,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO输出1",
+              "offset": 32,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO输出2",
+              "offset": 33,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "保留",
+              "offset": 34,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据存储状态",
+              "offset": 35,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=无\n1=读取完成\n2=写入完成",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "事件扩展数据",
+              "offset": 36,
+              "size": 31,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "分析帧为 36~66 字节；读写帧从这里开始是 200 字节数据区",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "smartcar_tcp_c5d5",
+      "name": "SmartCar TCP C5/D5（PLC ST）",
+      "lineRegex": "",
+      "lineRegexSkip": false,
+      "deviceIdField": "小车ID",
+      "templates": [
+        {
+          "id": "smartcar_c5_control_32",
+          "name": "C5 56 短控制帧（32 B）",
+          "direction": "TX",
+          "match": "C5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "00 1A",
+              "name": "发送长度 32 B（数据区 26 B）"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            26
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "PLC 明确发送总长 32 B；数据长度字段 0x001A（26 B），CRC 另占 2 B。此模板不假定具体读写位。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xC5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "普通帧 0x001A（26），读写帧 0x00E2（226）",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "Write_Num，高位在前，0~255 递增",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目标RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "位移距离",
+              "offset": 12,
+              "size": 4,
+              "type": "u",
+              "endian": "be",
+              "unit": "mm",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 16,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "速度",
+              "offset": 17,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "JOG 速度，代码限制在 2~10",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "触发标志",
+              "offset": 19,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 运动触发 / bit1 Mark 标志 / bit2 任务取消 / bit3 使能",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "运动触发",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "Mark标志",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "任务取消",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "使能",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "运动暂停",
+              "offset": 20,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=否\n1=暂停",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "JOG",
+              "offset": 21,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=点动",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "控制标志",
+              "offset": 22,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 低速模式 / bit1 通行权标记 / bit2 释放Mark / bit3 车载IO模式 / bit4 数据分析 / bit5 重启 / bit6 心跳",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "低速模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "通行权标记",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "释放Mark",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "车载IO模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "数据分析",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "小车重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "心跳标记",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "保留",
+              "offset": 23,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "通行权区域",
+              "offset": 24,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_1",
+              "offset": 26,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_2",
+              "offset": 27,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据操作码",
+              "offset": 28,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=无\n1=读取数据\n2=写入数据",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据内容",
+              "offset": 30,
+              "size": 200,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "读写帧的 200 字节数据区；普通帧没有这一段",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "smartcar_c5_readwrite_232",
+          "name": "C5 56 长读写帧（232 B）",
+          "direction": "TX",
+          "match": "C5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "00 E2",
+              "name": "发送长度 232 B（数据区 226 B）"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            226
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "PLC 明确发送总长 232 B；数据长度字段 0x00E2（226 B），其中偏移 30 起为 200 B 数据区。读取与写入若共用此长度，需结合实际控制标志位定义再分别细分。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xC5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "普通帧 0x001A（26），读写帧 0x00E2（226）",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "Write_Num，高位在前，0~255 递增",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目标RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "位移距离",
+              "offset": 12,
+              "size": 4,
+              "type": "u",
+              "endian": "be",
+              "unit": "mm",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 16,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "速度",
+              "offset": 17,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "JOG 速度，代码限制在 2~10",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "触发标志",
+              "offset": 19,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 运动触发 / bit1 Mark 标志 / bit2 任务取消 / bit3 使能",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "运动触发",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "Mark标志",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "任务取消",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "使能",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "运动暂停",
+              "offset": 20,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=否\n1=暂停",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "JOG",
+              "offset": 21,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=点动",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "控制标志",
+              "offset": 22,
+              "size": 1,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "bit0 低速模式 / bit1 通行权标记 / bit2 释放Mark / bit3 车载IO模式 / bit4 数据分析 / bit5 重启 / bit6 心跳",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "低速模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "通行权标记",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "释放Mark",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "车载IO模式",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "数据分析",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "小车重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "心跳标记",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "保留",
+              "offset": 23,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "通行权区域",
+              "offset": 24,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_1",
+              "offset": 26,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "车载IO_2",
+              "offset": 27,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据操作码",
+              "offset": 28,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=无\n1=读取数据\n2=写入数据",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据内容",
+              "offset": 30,
+              "size": 200,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "读写帧的 200 字节数据区；普通帧没有这一段",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "smartcar_d5_normal",
+          "name": "D5 56 普通状态响应（38 B）",
+          "direction": "RX",
+          "match": "D5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "00 20",
+              "name": "长度值 32"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            32
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "无读写、无 DataAnalysis；长度字段 0x0020，接收总长 38 B。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xD5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "0x0020 / 0x003F / 0x00E8 / 0x0107",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "当前RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目的地RFID",
+              "offset": 12,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车状态",
+              "offset": 16,
+              "size": 4,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "32 位状态字，含义见下方位定义",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "到达工作点",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "到达停车位",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "暂停",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "请求通行",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "运行中",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "光电停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 7,
+                  "name": "手动停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 13,
+                  "name": "丢失位置",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 18,
+                  "name": "无基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 19,
+                  "name": "找到基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 26,
+                  "name": "心跳",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "小车警告",
+              "offset": 20,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "WarningSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车报错",
+              "offset": 22,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ErrorSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "任务执行状态",
+              "offset": 24,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "15=未到达工作点",
+              "note": "取值 0~15；0x0F 表示未到达工作点",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 25,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "保留",
+              "offset": 26,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "车载IO输入1",
+              "offset": 30,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "车载IO输入2",
+              "offset": 31,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "车载IO输出1",
+              "offset": 32,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "车载IO输出2",
+              "offset": 33,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "保留",
+              "offset": 34,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "数据存储状态",
+              "offset": 35,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "0=无 / 1=读取完成 / 2=写入完成",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "smartcar_d5_analysis",
+          "name": "D5 56 分析状态响应（69 B）",
+          "direction": "RX",
+          "match": "D5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "00 3F",
+              "name": "长度值 63"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            63
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "无读写、启用 DataAnalysis；长度字段 0x003F，接收总长 69 B。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xD5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "0x0020 / 0x003F / 0x00E8 / 0x0107",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "当前RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目的地RFID",
+              "offset": 12,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车状态",
+              "offset": 16,
+              "size": 4,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "32 位状态字，含义见下方位定义",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "到达工作点",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "到达停车位",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "暂停",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "请求通行",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "运行中",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "光电停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 7,
+                  "name": "手动停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 13,
+                  "name": "丢失位置",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 18,
+                  "name": "无基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 19,
+                  "name": "找到基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 26,
+                  "name": "心跳",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "小车警告",
+              "offset": 20,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "WarningSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车报错",
+              "offset": 22,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ErrorSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "任务执行状态",
+              "offset": 24,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "15=未到达工作点",
+              "note": "取值 0~15；0x0F 表示未到达工作点",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 25,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "分析扩展数据",
+              "offset": 36,
+              "size": 31,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "DataAnalysis=TRUE 且无 ReadData/WriteData；31 B 分析扩展区。",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "smartcar_d5_readwrite",
+          "name": "D5 56 普通读写响应（238 B）",
+          "direction": "RX",
+          "match": "D5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "00 E8",
+              "name": "长度值 232"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            232
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "启用 ReadData 或 WriteData、未启用 DataAnalysis；长度字段 0x00E8，接收总长 238 B。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xD5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "0x0020 / 0x003F / 0x00E8 / 0x0107",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "当前RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目的地RFID",
+              "offset": 12,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车状态",
+              "offset": 16,
+              "size": 4,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "32 位状态字，含义见下方位定义",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "到达工作点",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "到达停车位",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "暂停",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "请求通行",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "运行中",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "光电停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 7,
+                  "name": "手动停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 13,
+                  "name": "丢失位置",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 18,
+                  "name": "无基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 19,
+                  "name": "找到基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 26,
+                  "name": "心跳",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "小车警告",
+              "offset": 20,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "WarningSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车报错",
+              "offset": 22,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ErrorSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "任务执行状态",
+              "offset": 24,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "15=未到达工作点",
+              "note": "取值 0~15；0x0F 表示未到达工作点",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 25,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "读写数据",
+              "offset": 36,
+              "size": 200,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ReadData 或 WriteData 且 DataAnalysis=FALSE；200 B 数据区。",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        },
+        {
+          "id": "smartcar_d5_readwrite_analysis",
+          "name": "D5 56 读写分析响应（269 B）",
+          "direction": "RX",
+          "match": "D5 56",
+          "matchOffset": 0,
+          "fixedChecks": [
+            {
+              "offset": 2,
+              "hex": "01 07",
+              "name": "长度值 263"
+            }
+          ],
+          "matchRegex": "",
+          "regexMode": "header",
+          "lenOffset": 2,
+          "lenSize": 2,
+          "lenEndian": "be",
+          "lenMode": "payload",
+          "lenFixedOverhead": 0,
+          "lenCountRanges": [],
+          "lenAllowedValues": [
+            263
+          ],
+          "lenMinValue": null,
+          "lenMaxValue": null,
+          "lenDefaultValue": 0,
+          "crcLen": 2,
+          "crcAlgo": "modbus",
+          "crcEndian": "be",
+          "note": "启用 ReadData 或 WriteData 且启用 DataAnalysis；长度字段 0x0107，接收总长 269 B。",
+          "fields": [
+            {
+              "name": "帧头",
+              "offset": 0,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0xD5",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "命令",
+              "offset": 1,
+              "size": 1,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "固定 0x56",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "数据长度",
+              "offset": 2,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "字节",
+              "scale": 1,
+              "enumText": "",
+              "note": "0x0020 / 0x003F / 0x00E8 / 0x0107",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "序列号",
+              "offset": 4,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车ID",
+              "offset": 6,
+              "size": 2,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "当前RFID",
+              "offset": 8,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "目的地RFID",
+              "offset": 12,
+              "size": 4,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车状态",
+              "offset": 16,
+              "size": 4,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "32 位状态字，含义见下方位定义",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": [
+                {
+                  "index": 0,
+                  "name": "重启",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 1,
+                  "name": "到达工作点",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 2,
+                  "name": "到达停车位",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 3,
+                  "name": "暂停",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 4,
+                  "name": "请求通行",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 5,
+                  "name": "运行中",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 6,
+                  "name": "光电停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 7,
+                  "name": "手动停止",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 13,
+                  "name": "丢失位置",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 18,
+                  "name": "无基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 19,
+                  "name": "找到基准",
+                  "on": "",
+                  "off": ""
+                },
+                {
+                  "index": 26,
+                  "name": "心跳",
+                  "on": "",
+                  "off": ""
+                }
+              ]
+            },
+            {
+              "name": "小车警告",
+              "offset": 20,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "WarningSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "小车报错",
+              "offset": 22,
+              "size": 2,
+              "type": "bits",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "ErrorSTate 的 bit0~bit15",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "任务执行状态",
+              "offset": 24,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "15=未到达工作点",
+              "note": "取值 0~15；0x0F 表示未到达工作点",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "运动方向",
+              "offset": 25,
+              "size": 1,
+              "type": "u",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "0=停止\n1=正向\n2=反向",
+              "note": "",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            },
+            {
+              "name": "扩展数据（读写/分析）",
+              "offset": 36,
+              "size": 231,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "DataAnalysis=TRUE 且 ReadData 或 WriteData；偏移 36~266，共 231 B。ST 条件能确定总长度，但未进一步定义该扩展区内部布局。",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": []
+            },
+            {
+              "name": "CRC16",
+              "offset": -2,
+              "size": 2,
+              "type": "hex",
+              "endian": "be",
+              "unit": "",
+              "scale": 1,
+              "enumText": "",
+              "note": "按实际帧长取最后 2 字节",
+              "defaultValue": "",
+              "kind": "",
+              "bitList": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

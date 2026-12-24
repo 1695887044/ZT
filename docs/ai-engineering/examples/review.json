@@ -1,0 +1,12 @@
+{
+  "spec": "rgv.project/v1",
+  "status": "review",
+  "issues": [
+    {
+      "source": "L01 总图右端，两条平行轨之间",
+      "field": "T-R.params.pitch",
+      "reason": "图中只给出轨边净距，无法确认两条轨道中心线间距。",
+      "question": "请确认右端切轨两个停靠位的中心距是多少毫米？"
+    }
+  ]
+}

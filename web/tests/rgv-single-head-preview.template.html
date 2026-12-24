@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>窄型单车头 RGV · 独立 3D 验证台</title>
+  <style>
+    :root {
+      --ink: #142235;
+      --muted: #5b6f86;
+      --accent: #0e7490;
+      --accent-deep: #155e75;
+      --line: rgba(35, 61, 90, .13);
+      --glass: rgba(255, 255, 255, .86);
+      --shadow: 0 18px 46px rgba(36, 54, 78, .14), 0 2px 7px rgba(36, 54, 78, .06);
+      font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #e8edf2; color: var(--ink); }
+    body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    button { font: inherit; }
+    button:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+    #stage { position: fixed; inset: 0; z-index: 0; }
+    #stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+    .vignette {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 43%, transparent 48%, rgba(26, 48, 74, .085) 100%);
+    }
+    .topbar {
+      position: fixed; top: 20px; left: 22px; right: 22px; z-index: 10;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+    .brand {
+      display: flex; align-items: center; gap: 12px; padding: 10px 15px 10px 11px;
+      border-radius: 17px; color: #f8fafc;
+      background: linear-gradient(135deg, #14263b 0%, #0e1b2c 100%);
+      border: 1px solid rgba(125, 211, 252, .18);
+      box-shadow: 0 18px 42px rgba(14, 28, 46, .26), inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+    .brand-mark {
+      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(145deg, rgba(56, 189, 248, .2), rgba(14, 116, 144, .08));
+      border: 1px solid rgba(125, 211, 252, .24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+    }
+    .brand-mark svg { width: 34px; height: 34px; display: block; }
+    .brand-copy { display: flex; flex-direction: column; gap: 1px; }
+    .brand-eyebrow { font-size: 9.5px; font-weight: 700; letter-spacing: .17em; color: #7dd3fc; line-height: 1.3; }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: .02em; line-height: 1.35; }
+    .brand-sub { font-size: 10.5px; color: #a9bdd4; letter-spacing: .04em; line-height: 1.35; }
+    .brand-live {
+      margin-left: 8px; align-self: center; display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 9px; border-radius: 999px; font-size: 9.5px; font-weight: 700; letter-spacing: .09em;
+      color: #a7f3d0; background: rgba(16, 185, 129, .11); border: 1px solid rgba(52, 211, 153, .24);
+    }
+    .brand-live i { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .14); animation: livePulse 2.8s ease-in-out infinite; }
+    @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+    .view-nav {
+      display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 16px;
+      background: var(--glass); border: 1px solid rgba(255, 255, 255, .92); box-shadow: var(--shadow);
+      backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+    }
+    .nav-label { padding: 0 10px 0 9px; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; color: #7b8ca1; }
+    .view-button {
+      border: 0; background: transparent; color: #40546b; padding: 9px 15px; border-radius: 11px;
+      font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer; transition: background .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    .view-button:hover { background: rgba(14, 116, 144, .075); color: var(--accent-deep); }
+    .view-button[aria-pressed="true"] {
+      color: #fff; background: linear-gradient(135deg, #0e7490, #155e75);
+      box-shadow: 0 7px 16px rgba(14, 116, 144, .28), inset 0 1px 0 rgba(255, 255, 255, .16);
+    }
+    .dock {
+      position: fixed; left: 22px; right: 22px; bottom: 18px; z-index: 10; min-height: 92px;
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+      padding: 12px 22px; border-radius: 20px; background: rgba(255, 255, 255, .9);
+      border: 1px solid rgba(255, 255, 255, .95); box-shadow: var(--shadow);
+      backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+    }
+    .caption { flex: 1 1 auto; min-width: 0; }
+    .caption-eyebrow { margin-bottom: 3px; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .15em; }
+    .caption h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -.012em; color: var(--ink); }
+    .caption p { margin: 4px 0 0; max-width: 860px; color: var(--muted); font-size: 12.5px; line-height: 1.48; letter-spacing: .005em; }
+    .controls { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .control-group { display: flex; flex-direction: column; gap: 4px; }
+    .control-label { color: #7b8ca1; font-size: 9.5px; font-weight: 700; letter-spacing: .13em; line-height: 1; }
+    .swatches { display: flex; align-items: center; gap: 5px; height: 44px; }
+    .swatch {
+      width: 23px; height: 23px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .95);
+      background: var(--c); box-shadow: 0 0 0 1px rgba(31, 51, 74, .16), 0 3px 7px rgba(31, 51, 74, .12);
+      cursor: pointer; transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .swatch:hover { transform: translateY(-1px); }
+    .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent), 0 3px 7px rgba(31, 51, 74, .12); }
+    .divider { width: 1px; height: 34px; background: var(--line); margin: 0 3px; }
+    .control-button {
+      height: 44px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--line);
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      background: rgba(255, 255, 255, .78); color: #263b52; font-size: 13px; font-weight: 650; white-space: nowrap;
+      box-shadow: 0 2px 5px rgba(31, 51, 74, .045); cursor: pointer; transition: background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .control-button:hover { background: #fff; border-color: rgba(14, 116, 144, .34); }
+    .button-kicker { color: #7b8ca1; font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+    .button-value { min-width: 39px; color: var(--accent); font-family: Consolas, "SFMono-Regular", monospace; font-size: 15px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+    .toggle-dot { width: 7px; height: 7px; border-radius: 50%; background: #a8b6c6; box-shadow: inset 0 1px 1px rgba(31, 51, 74, .14); transition: background .18s ease, box-shadow .18s ease; }
+    .toggle[aria-pressed="true"] {
+      color: #fff; border-color: transparent; background: linear-gradient(135deg, #0e7490, #155e75);
+      box-shadow: 0 7px 16px rgba(14, 116, 144, .24), inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+    .toggle[aria-pressed="true"] .toggle-dot { background: #5eead4; box-shadow: 0 0 0 3px rgba(94, 234, 212, .18); }
+    .loading {
+      position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #e8edf2;
+      color: #486079; font-size: 13px; letter-spacing: .04em; transition: opacity .35s ease, visibility .35s ease;
+    }
+    .loading.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loading-inner { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: rgba(255, 255, 255, .86); box-shadow: var(--shadow); }
+    .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(14, 116, 144, .18); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-card { max-width: 520px; padding: 22px 24px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); color: #7f1d1d; line-height: 1.7; }
+    @media (max-width: 1120px) {
+      .brand-live { display: none; }
+      .dock { flex-wrap: wrap; gap: 10px 18px; padding: 12px 16px; }
+      .controls { flex-wrap: wrap; }
+      .caption { flex-basis: 100%; }
+      .caption p { max-width: none; }
+    }
+    @media (max-width: 760px) {
+      .topbar { left: 12px; right: 12px; top: 12px; flex-direction: column; align-items: stretch; }
+      .brand { align-self: flex-start; }
+      .view-nav { overflow-x: auto; }
+      .dock { left: 10px; right: 10px; bottom: 10px; }
+      .caption h1 { font-size: 18px; }
+      .divider { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="stage" aria-label="窄型单车头 RGV 独立三维预览"></main>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <section class="brand" aria-label="模型标题">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 44 44" fill="none">
+          <rect x="8" y="8.5" width="28" height="5.2" rx="2.6" fill="#f8fafc"/>
+          <rect x="11.5" y="13.7" width="21" height="13.2" rx="4.2" fill="#38bdf8" fill-opacity=".92"/>
+          <rect x="15" y="16.8" width="14" height="2.2" rx="1.1" fill="#0f172a" fill-opacity=".72"/>
+          <circle cx="16.5" cy="31.2" r="3.6" fill="#f8fafc"/>
+          <circle cx="27.5" cy="31.2" r="3.6" fill="#f8fafc"/>
+          <path d="M8.5 36.2h27" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <div class="brand-eyebrow">RGV MODEL LAB / 01</div>
+        <div class="brand-title">窄型单车头</div>
+        <div class="brand-sub">独立车模副本 · 原版保留</div>
+      </div>
+      <span class="brand-live"><i></i>WEBGL</span>
+    </section>
+
+    <nav class="view-nav" aria-label="镜头切换">
+      <span class="nav-label">镜头</span>
+      <button class="view-button" type="button" data-view="compare" aria-pressed="true" aria-keyshortcuts="1" title="快捷键 1">同尺度并排</button>
+      <button class="view-button" type="button" data-view="side" aria-pressed="false" aria-keyshortcuts="2" title="快捷键 2">操作侧</button>
+      <button class="view-button" type="button" data-view="end" aria-pressed="false" aria-keyshortcuts="3" title="快捷键 3">端视骑轨</button>
+      <button class="view-button" type="button" data-view="top" aria-pressed="false" aria-keyshortcuts="4" title="快捷键 4">俯视</button>
+    </nav>
+  </header>
+
+  <footer class="dock">
+    <section class="caption" aria-live="polite">
+      <div class="caption-eyebrow" id="captionEyebrow">01 / 04 · 同尺度参照</div>
+      <h1 id="captionTitle">原版双车头 与 窄型单车头副本</h1>
+      <p id="captionNote">左原版（4 轮 / 轴距 237.6 mm）　·　右副本（2 轮 / 单轴居中）　·　副本不含货 180 × 230.4 × 139.55 mm</p>
+    </section>
+
+    <section class="controls" aria-label="副本演示控制">
+      <div class="control-group">
+        <span class="control-label">灯色</span>
+        <div class="swatches" role="group" aria-label="副本状态灯颜色">
+          <button class="swatch" type="button" data-lamp="#58616c" style="--c:#58616c" aria-label="深灰熄灯态" aria-pressed="true" title="深灰 / 熄灯态"></button>
+          <button class="swatch" type="button" data-lamp="#34c759" style="--c:#34c759" aria-label="绿色" aria-pressed="false" title="绿色"></button>
+          <button class="swatch" type="button" data-lamp="#ff3b30" style="--c:#ff3b30" aria-label="红色" aria-pressed="false" title="红色"></button>
+          <button class="swatch" type="button" data-lamp="#22d3ee" style="--c:#22d3ee" aria-label="青色" aria-pressed="false" title="青色"></button>
+        </div>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <button class="control-button" type="button" id="screenCycle" title="切换副本屏幕读数">
+        <span class="button-kicker">显示</span><span class="button-value" id="screenValue">12.5</span>
+      </button>
+      <button class="control-button toggle" type="button" id="cargoToggle" aria-pressed="false" title="显示或隐藏副本内置货物">
+        <span class="toggle-dot" aria-hidden="true"></span>货物
+      </button>
+      <button class="control-button toggle" type="button" id="spinToggle" aria-pressed="false" title="启动或暂停副本承载轮转动演示">
+        <span class="toggle-dot" aria-hidden="true"></span>轮转
+      </button>
+    </section>
+  </footer>
+
+  <div class="loading" id="loading" role="status" aria-live="polite">
+    <div class="loading-inner"><span class="spinner" aria-hidden="true"></span><span>正在装配原版与窄型单车头副本…</span></div>
+  </div>
+  <noscript><div class="error-card">此独立预览需要 JavaScript 与 WebGL；请用支持 WebGL 的桌面浏览器直接打开本 HTML。</div></noscript>
+  <script>
+/*__PREVIEW_BUNDLE__*/
+  </script>
+</body>
+</html>

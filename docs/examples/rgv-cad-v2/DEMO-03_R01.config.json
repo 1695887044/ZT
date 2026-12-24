@@ -1,0 +1,342 @@
+{
+  "spec": "RGV-CAD-2",
+  "project": "DEMO-03",
+  "revision": "R01",
+  "units": "mm",
+  "cadOrigin": {
+    "x": -520,
+    "y": 0
+  },
+  "lines": [
+    {
+      "id": "L01",
+      "name": "L01 · DEMO-03 R01",
+      "plateId": "friction",
+      "vehicles": [
+        {
+          "id": "RGV-01",
+          "driveType": "friction"
+        },
+        {
+          "id": "RGV-03",
+          "driveType": "friction"
+        }
+      ],
+      "segments": [
+        {
+          "module": "S1",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #D3",
+          "partId": "track-straight",
+          "yawDeg": 90,
+          "x": 1220,
+          "y": 0,
+          "z": 0,
+          "params": {
+            "length": 1400,
+            "slopeDeg": 0
+          }
+        },
+        {
+          "module": "S2",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #DF",
+          "partId": "track-straight",
+          "yawDeg": 90,
+          "x": 2417.2609476841367,
+          "y": 52.26423163382673,
+          "z": 0,
+          "params": {
+            "length": 1000,
+            "slopeDeg": 6
+          }
+        },
+        {
+          "module": "H1",
+          "type": "lift",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #EB",
+          "partId": "track-lift",
+          "yawDeg": 90,
+          "x": 3464.5218953682734,
+          "y": 104.52846326765346,
+          "z": 0,
+          "params": {
+            "length": 1100,
+            "travel": 700
+          }
+        },
+        {
+          "module": "S3",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #F7",
+          "partId": "track-straight",
+          "yawDeg": 90,
+          "x": 4511.78284305241,
+          "y": 52.26423163382673,
+          "z": 0,
+          "params": {
+            "length": 1000,
+            "slopeDeg": -6
+          }
+        },
+        {
+          "module": "R1",
+          "type": "rot90_single",
+          "open": [
+            "north",
+            "south"
+          ],
+          "source": "RGV_L01_MODULE · INSERT #103",
+          "partId": "track-rot90",
+          "yawDeg": 0,
+          "x": 5509.043790736547,
+          "y": 0,
+          "z": 0,
+          "params": {
+            "length": 1000
+          }
+        },
+        {
+          "module": "C1",
+          "type": "curve-right",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #10F",
+          "partId": "track-curve-right",
+          "yawDeg": 90,
+          "x": 6296.043790736547,
+          "y": 0,
+          "z": 233,
+          "params": {}
+        },
+        {
+          "module": "S4",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #11C",
+          "partId": "track-straight",
+          "yawDeg": 0,
+          "x": 6529.043790736547,
+          "y": 0,
+          "z": 1320,
+          "params": {
+            "length": 1600,
+            "slopeDeg": 0
+          }
+        },
+        {
+          "module": "C2",
+          "type": "curve-right",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #129",
+          "partId": "track-curve-right",
+          "yawDeg": 0,
+          "x": 6296.043790736547,
+          "y": 0,
+          "z": 2407,
+          "params": {}
+        },
+        {
+          "module": "S5",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #136",
+          "partId": "track-straight",
+          "yawDeg": 270,
+          "x": 3264.5218953682734,
+          "y": 0,
+          "z": 2640,
+          "params": {
+            "length": 5489.04379074,
+            "slopeDeg": 0
+          }
+        },
+        {
+          "module": "C3",
+          "type": "curve-right",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #143",
+          "partId": "track-curve-right",
+          "yawDeg": 270,
+          "x": 233,
+          "y": 0,
+          "z": 2407,
+          "params": {}
+        },
+        {
+          "module": "S6",
+          "type": "straight",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #150",
+          "partId": "track-straight",
+          "yawDeg": 180,
+          "x": 0,
+          "y": 0,
+          "z": 1320,
+          "params": {
+            "length": 1600,
+            "slopeDeg": 0
+          }
+        },
+        {
+          "module": "C4",
+          "type": "curve-right",
+          "open": [],
+          "source": "RGV_L01_MODULE · INSERT #15D",
+          "partId": "track-curve-right",
+          "yawDeg": 180,
+          "x": 233,
+          "y": 0,
+          "z": 233,
+          "params": {}
+        }
+      ],
+      "points": [
+        {
+          "module": "S1",
+          "offset": 0,
+          "source": "RGV_L01_MOUNT · INSERT #16A",
+          "kind": "station",
+          "id": "P",
+          "x": 1220,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "module": "S5",
+          "offset": 0,
+          "source": "RGV_L01_MOUNT · INSERT #170",
+          "kind": "station",
+          "id": "A",
+          "x": 3264.5218953682734,
+          "y": 0,
+          "z": 2640
+        },
+        {
+          "module": "S1",
+          "offset": 250,
+          "source": "RGV_L01_MOUNT · INSERT #176",
+          "kind": "rfid",
+          "id": "0001",
+          "pathId": "through",
+          "anchor": "rail-web",
+          "side": "left",
+          "x": 770,
+          "y": 0,
+          "z": -2.755455298081545e-14
+        },
+        {
+          "module": "S1",
+          "offset": 1100,
+          "source": "RGV_L01_MOUNT · INSERT #17F",
+          "kind": "qrcode",
+          "id": "Q01",
+          "pathId": "through",
+          "anchor": "rail-web",
+          "side": "right",
+          "x": 1620,
+          "y": 0,
+          "z": 2.4492935982947067e-14
+        },
+        {
+          "module": "S5",
+          "offset": 840,
+          "source": "RGV_L01_MOUNT · INSERT #188",
+          "kind": "mark",
+          "id": "M01",
+          "pathId": "through",
+          "anchor": "rail-top",
+          "x": 5169.043790738273,
+          "y": 0,
+          "z": 2640.0000000000005
+        },
+        {
+          "module": "S5",
+          "offset": 1600,
+          "source": "RGV_L01_MOUNT · INSERT #191",
+          "kind": "photoelectric",
+          "id": "PE01",
+          "pathId": "through",
+          "anchor": "rail-side",
+          "side": "right",
+          "x": 4409.043790738273,
+          "y": 0,
+          "z": 2640
+        }
+      ],
+      "route": {
+        "state": "闭环",
+        "length": 17833.81,
+        "modules": [
+          "S1",
+          "S2",
+          "H1",
+          "S3",
+          "R1",
+          "C1",
+          "S4",
+          "C2",
+          "S5",
+          "C3",
+          "S6",
+          "C4"
+        ],
+        "connections": 12
+      }
+    },
+    {
+      "id": "L02",
+      "name": "L02 · DEMO-03 R01",
+      "plateId": "pin-rack",
+      "vehicle": {
+        "id": "RGV-02",
+        "driveType": "pin-rack"
+      },
+      "segments": [
+        {
+          "module": "G1",
+          "type": "straight",
+          "open": [
+            "in",
+            "out"
+          ],
+          "source": "RGV_L02_MODULE · INSERT #19A",
+          "partId": "track-pin-rack",
+          "yawDeg": 90,
+          "x": 3020,
+          "y": 0,
+          "z": 3850,
+          "params": {
+            "length": 6000
+          }
+        }
+      ],
+      "points": [
+        {
+          "module": "G1",
+          "offset": 1000,
+          "source": "RGV_L02_MOUNT · INSERT #1A7",
+          "kind": "rfid",
+          "id": "0002",
+          "pathId": "through",
+          "anchor": "rack-tag",
+          "side": "left",
+          "x": 1020,
+          "y": 0,
+          "z": 3850
+        }
+      ],
+      "route": {
+        "state": "直轨往返",
+        "length": 6000,
+        "modules": [
+          "G1"
+        ],
+        "connections": 0
+      }
+    }
+  ]
+}

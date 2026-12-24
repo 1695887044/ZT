@@ -1,0 +1,997 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RGV 工程部件 v1",
+  "definitions": {
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "number"
+        },
+        "role": {
+          "enum": [
+            "drawing",
+            "fixed",
+            "preview",
+            "instance"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unit": {
+          "enum": [
+            "mm",
+            "°",
+            "count",
+            "mm/s"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "default": {
+          "type": "number"
+        },
+        "plateId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "type",
+        "role",
+        "label",
+        "unit"
+      ]
+    },
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "dirX": {
+          "type": "number"
+        },
+        "dirY": {
+          "type": "number"
+        },
+        "dirZ": {
+          "type": "number"
+        },
+        "branch": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "x",
+        "y",
+        "z",
+        "dirX",
+        "dirY",
+        "dirZ"
+      ]
+    },
+    "rail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "rail"
+        },
+        "moduleId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "entryPort": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/port"
+          },
+          "minItems": 2
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "from",
+              "to"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "installationPaths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "label": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "lengthMm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "lengthMm"
+            ]
+          },
+          "minItems": 1
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "control"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "control": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              }
+            }
+          },
+          "minItems": 0
+        },
+        "interlocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "description"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "description": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          "minItems": 0
+        },
+        "minLengthMinusOpeningMm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "moduleId",
+        "entryPort",
+        "ports",
+        "paths",
+        "installationPaths",
+        "actions",
+        "interlocks"
+      ]
+    },
+    "vehiclePlate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "widthMm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lengthMm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "label": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "normal": {
+                "enum": [
+                  "+X",
+                  "-X",
+                  "+Y",
+                  "-Y",
+                  "+Z",
+                  "-Z"
+                ]
+              },
+              "anchor": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "capacity": {
+                "const": 1
+              },
+              "payloadIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^\\s:]+$",
+                  "maxLength": 64
+                },
+                "minItems": 0,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "normal",
+              "anchor",
+              "capacity",
+              "payloadIds"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "widthMm",
+        "lengthMm",
+        "faces"
+      ]
+    },
+    "mount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plateId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "anchor": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "face": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sided": {
+          "type": "boolean"
+        },
+        "startMarginMm": {
+          "type": "number"
+        },
+        "endMarginMm": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "length": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "thickness": {
+          "type": "number"
+        },
+        "legacyAnchor": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "plateId",
+        "anchor",
+        "face",
+        "sided",
+        "startMarginMm",
+        "endMarginMm"
+      ]
+    },
+    "sign": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "always",
+            "timed"
+          ]
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "y": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "templateId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "mode",
+        "seconds",
+        "y",
+        "templateId"
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[^\\s:]+$",
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "category": {
+      "enum": [
+        "track",
+        "vehicle",
+        "payload",
+        "attachment"
+      ]
+    },
+    "capability": {
+      "enum": [
+        "map",
+        "preview",
+        "plugin"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "motion": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[^\\s:]+$",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "driver": {
+            "enum": [
+              "rfid",
+              "axis",
+              "flag",
+              "anchor",
+              "number",
+              "plugin"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "driver",
+          "unit"
+        ]
+      },
+      "minItems": 0
+    },
+    "parameters": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/definitions/parameter"
+      }
+    },
+    "connections": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/rail"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "mount"
+            },
+            "kind": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "mounts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/mount"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "type",
+            "kind",
+            "mounts"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "standalone"
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "rule": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "type",
+            "actions",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "vehicle"
+            },
+            "anchor": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "forward": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "plates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/vehiclePlate"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "type",
+            "anchor",
+            "forward"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "plugin"
+            },
+            "apiVersion": {
+              "const": 1
+            },
+            "anchor": {
+              "enum": [
+                "payloadMount",
+                "side-mount"
+              ]
+            },
+            "readOnly": {
+              "const": true
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[^\\s:]+$",
+                    "maxLength": 64
+                  },
+                  "label": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "type": {
+                    "enum": [
+                      "number",
+                      "boolean",
+                      "string"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "optional": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "type",
+                  "unit",
+                  "optional"
+                ]
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "type",
+            "apiVersion",
+            "anchor",
+            "readOnly",
+            "fields"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "payload"
+            },
+            "payloadId": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "anchor": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "type",
+            "payloadId",
+            "anchor",
+            "actions"
+          ]
+        }
+      ]
+    },
+    "compatibility": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plateIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "excludedPlateIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "driveType": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[^\\s:]+$",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "plateIds"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plateIds": {
+              "const": []
+            },
+            "driveType": {
+              "const": null
+            }
+          },
+          "required": [
+            "plateIds",
+            "driveType"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hostIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "hostIds"
+          ]
+        }
+      ]
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "previewId": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "badge": {
+          "type": "string",
+          "pattern": "^[^\\s:]+$",
+          "maxLength": 64
+        },
+        "map2d": {
+          "type": "boolean"
+        },
+        "map3d": {
+          "type": "boolean"
+        },
+        "symbol": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "family": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^\\s:]+$",
+              "maxLength": 64
+            },
+            "label": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "family",
+            "key",
+            "label"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "sign": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/sign"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "boards": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "multiple": {
+              "const": true
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "mechanisms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[^\\s:]+$",
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "field": {
+                    "type": "string",
+                    "pattern": "^[^\\s:]+$",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "field"
+                ]
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "multiple",
+            "modes",
+            "mechanisms"
+          ]
+        },
+        "whenInvalid": {
+          "const": "freeze"
+        },
+        "bodyMarks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "faces": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[^\\s:]+$",
+                "maxLength": 64
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "widthMm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "origin": {
+              "const": "top-left"
+            },
+            "orientation": {
+              "const": "outside"
+            },
+            "independent": {
+              "const": true
+            },
+            "defaultBlank": {
+              "const": true
+            }
+          },
+          "required": [
+            "faces",
+            "widthMm",
+            "heightMm",
+            "origin",
+            "orientation",
+            "independent",
+            "defaultBlank"
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^[^\\s:]+$",
+                  "maxLength": 64
+                },
+                "fontPx": {
+                  "type": "number"
+                },
+                "leader": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "field",
+                "fontPx",
+                "leader"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "previewId",
+        "badge",
+        "map2d",
+        "map3d",
+        "sign"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "category",
+    "capability",
+    "source",
+    "parameters",
+    "connections",
+    "compatibility",
+    "display"
+  ]
+}

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="icon" href="data:," />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>单轨翻转 · 独立动作原型</title>
+<style>
+:root { color-scheme: dark; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; color: #e8eef7; background: #0b111b; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 368px minmax(0, 1fr); background: #0b111b; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+aside { position: relative; z-index: 2; height: 100vh; overflow-y: auto; padding: 26px 24px 22px; background: linear-gradient(160deg, #111c2b 0%, #0c141f 62%, #0b121c 100%); border-right: 1px solid #25364b; box-shadow: 8px 0 28px #0005; }
+.eyebrow { font-size: 10px; letter-spacing: .19em; color: #7e9bbd; font-weight: 700; margin: 0 0 8px; }
+h1 { font-size: 26px; line-height: 1.24; letter-spacing: .015em; margin: 0 0 9px; font-weight: 720; }
+.lede { margin: 0; font-size: 12px; color: #8ea2ba; line-height: 1.7; }
+.divider { height: 1px; background: linear-gradient(90deg, #2b415b, transparent); margin: 19px 0 16px; }
+.status-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.status-head strong { font-size: 17px; font-weight: 620; }
+.chip { border-radius: 20px; padding: 4px 9px; font-size: 9px; letter-spacing: .11em; font-weight: 750; color: #8cd7ff; background: #16496a66; border: 1px solid #2a79a888; }
+.chip[data-phase="underside"] { color: #ffd389; background: #68451166; border-color: #aa7b3399; }
+.chip[data-phase="flipping"], .chip[data-phase="returning"] { color: #d6b6ff; background: #4a2c7566; border-color: #8054b199; }
+.meter { height: 4px; background: #1d2d40; border-radius: 5px; overflow: hidden; margin-bottom: 11px; }
+.meter span { display: block; width: 8%; height: 100%; background: linear-gradient(90deg, #37b8eb, #a17dff); border-radius: inherit; }
+.readings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 13px; }
+.reading { background: #0c1420cc; border: 1px solid #223247; border-radius: 8px; padding: 8px 9px; }
+.reading label { display: block; color: #7188a3; font-size: 9px; letter-spacing: .06em; margin-bottom: 4px; }
+.reading b { font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 600; color: #e9f2ff; }
+.facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 11px; }
+.facts li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.facts span { color: #7890aa; }
+.facts b { color: #c9d7e8; font-weight: 500; text-align: right; }
+.warning { margin-top: 12px; padding: 9px 11px; background: #ff656512; border: 1px solid #d45c5c88; border-left: 3px solid #ff7777; border-radius: 5px; color: #ffb6b6; font-size: 11px; line-height: 1.65; }
+[hidden] { display: none !important; }
+h2 { margin: 0 0 9px; font-size: 11px; letter-spacing: .1em; color: #91a8c3; font-weight: 650; }
+.option-row { display: flex; gap: 7px; align-items: center; }
+.seg { flex: 1; padding: 8px 5px; border-radius: 6px; color: #879bb4; background: #0e1825; border: 1px solid #26394f; font-size: 11px; transition: .15s; }
+.seg:hover { border-color: #4b77a4; color: #dbe9ff; }
+.seg.active { color: #d6efff; border-color: #3a8ec1; background: #153149; box-shadow: inset 0 0 0 1px #3587b533; }
+.check { display: flex; align-items: center; gap: 7px; color: #b7c8dc; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.check input { accent-color: #45b8eb; width: 14px; height: 14px; margin: 0; }
+.primary { width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; background: linear-gradient(100deg, #147cad, #397de0); color: #fff; font-weight: 650; letter-spacing: .025em; font-size: 12px; box-shadow: 0 4px 18px #135d9455; }
+.primary:hover { filter: brightness(1.12); }
+.primary.running { background: linear-gradient(100deg, #7251b7, #4d72cb); }
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+.action { position: relative; border: 1px solid #27394f; border-radius: 6px; background: #101b29; color: #8ea5bf; text-align: left; padding: 8px 9px; font-size: 11px; line-height: 1.25; transition: .15s; }
+.action small { display: block; color: #607792; font-size: 8px; letter-spacing: .08em; margin-top: 3px; }
+.action.available { color: #d5ebff; border-color: #357ca9; background: #13283b; }
+.action.available::before { content: ""; position: absolute; right: 7px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: #48c8ff; box-shadow: 0 0 8px #48c8ff; }
+.action:hover { border-color: #59a6d5; color: #fff; }
+.action.available small { color: #79acd0; }
+.secondary-row { display: flex; justify-content: space-between; align-items: center; margin-top: 11px; gap: 8px; }
+.linkbtn { border: 1px solid #2b3e54; background: #111c29; color: #9bb2cb; padding: 6px 10px; border-radius: 5px; font-size: 10px; }
+.linkbtn:hover { color: #fff; border-color: #5785b4; }
+.note { font-size: 10px; line-height: 1.65; color: #6f859e; margin: 11px 0 0; }
+.legend { display: flex; gap: 13px; margin-top: 12px; font-size: 10px; color: #91a6be; }
+.legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0px; }
+main { position: relative; height: 100vh; min-width: 0; overflow: hidden; }
+#viewport { position: absolute; inset: 0; background: radial-gradient(ellipse at 54% 44%, #162536 0%, #0c1521 58%, #0a111a 100%); }
+#viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
+.caption { position: absolute; left: 25px; top: 23px; pointer-events: none; }
+.caption .kicker { font-size: 10px; letter-spacing: .16em; color: #6e90b1; margin-bottom: 5px; }
+.caption strong { display: block; font-weight: 560; font-size: 18px; letter-spacing: .03em; color: #e2ecf8; }
+.caption p { margin: 6px 0 0; font-size: 11px; color: #8198b1; }
+.top-actions { position: absolute; top: 23px; right: 24px; display: flex; gap: 7px; }
+.top-actions button { border: 1px solid #31496199; background: #101d2dbb; color: #a9bfd7; padding: 7px 10px; border-radius: 6px; font-size: 10px; backdrop-filter: blur(5px); }
+.top-actions button:hover { border-color: #5d91c0; color: #fff; }
+.view-label { position: absolute; left: 26px; bottom: 22px; pointer-events: none; font-size: 10px; color: #708ba8; letter-spacing: .02em; }
+.axis-hint { position: absolute; right: 24px; bottom: 22px; pointer-events: none; font-size: 10px; color: #65819e; }
+.axis-hint b { color: #9ab8d8; font-weight: 500; }
+@media (max-width: 860px) { body { display: flex; flex-direction: column; } aside { height: auto; order: 2; border-right: 0; border-top: 1px solid #25364b; } main { height: 55vh; min-height: 360px; order: 1; } .caption strong { font-size: 15px; } }
+</style>
+</head>
+<body data-state="topReady" data-warning="false" data-auto="false">
+<aside aria-label="动作控制面板">
+  <p class="eyebrow">DS-1214 · FLIP TRACK / 独立原型</p>
+  <h1>单轨翻转演示</h1>
+  <p class="lede">现场只有一根固定工字轨。小车（含车货）绕工字轨长度方向中心轴（纵向 Z 轴）做 180° 圆周运动，从轨顶侧转到轨底侧倒挂；工字轨全程固定，车头始终朝 +Z，到位后沿同一根工字轨的下方朝 −Z 反向送出。</p>
+  <div class="divider"></div>
+  <div class="status-head"><strong id="state-name">轨顶就绪</strong><span class="chip" id="phase-chip" data-phase="top">TOP</span></div>
+  <div class="meter" aria-hidden="true"><span id="meter-fill"></span></div>
+  <div class="readings">
+    <div class="reading"><label>小车滚转角 · Rz</label><b id="angle">0.0°</b></div>
+    <div class="reading"><label>当前步进度</label><b id="progress">0%</b></div>
+    <div class="reading"><label>车体 Z</label><b id="vehicle-z">0.00 Z</b></div>
+  </div>
+  <ul class="facts">
+    <li><span>状态标识</span><b id="state-code">topReady</b></li>
+    <li><span>货 / 锁固</span><b id="cargo">已锁固 · 随车</b></li>
+    <li><span>小车夹持</span><b id="lock">演示夹持锁定</b></li>
+    <li><span>轨顶入口</span><b id="top-lock">可入料</b></li>
+    <li><span>轨底侧路径</span><b id="underside-lock">轨底侧 · 待命</b></li>
+  </ul>
+  <div class="warning" id="warning" role="alert" hidden></div>
+  <div class="divider"></div>
+  <h2>演示配置 · 变更即复位</h2>
+  <div class="option-row">
+    <button class="seg active" type="button" data-direction="1" title="正向：Rz(+180°)">正向 +180°</button>
+    <button class="seg" type="button" data-direction="-1" title="反向：Rz(-180°)">反向 −180°</button>
+    <label class="check"><input id="loaded" type="checkbox" checked />载货</label>
+  </div>
+  <div class="divider"></div>
+  <h2>物流动作 · 手动 / 自动</h2>
+  <button class="primary" id="auto-demo" type="button">一键演示</button>
+  <div class="action-grid">
+    <button class="action available" type="button" data-action="START_FLIP">① 到位翻转 180°<small>START_FLIP</small></button>
+    <button class="action" type="button" data-action="RELEASE">② 停稳后解锁<small>RELEASE</small></button>
+    <button class="action" type="button" data-action="DRIVE">③ 轨底载车送出<small>DRIVE</small></button>
+    <button class="action" type="button" data-action="RETURN">④ 轨底车回座<small>RETURN</small></button>
+    <button class="action" type="button" data-action="ATTACH">⑤ 回座重新锁定<small>ATTACH</small></button>
+    <button class="action" type="button" data-action="RETURN_FLIP">⑥ 小车逆序回转<small>RETURN_FLIP</small></button>
+  </div>
+  <div class="secondary-row">
+    <button class="linkbtn" id="reset" type="button">↺ 硬复位 RESET</button>
+    <button class="linkbtn" id="home" type="button">⌖ 重置视角</button>
+  </div>
+  <p class="note">默认等待，不会自动翻转。一键演示仅推进主流程：轨顶到位 → 翻转 → 停稳解锁 → 轨底送出 → 自动复位。其余交接请逐步点击；灰暗动作也可点击以检查拒绝与警告。</p>
+  <div class="legend"><span><i style="background:#2da7ed"></i>轨顶入料</span><span><i style="background:#e4a545"></i>轨底到位</span><span><i style="background:#a07ce0"></i>小车翻转</span></div>
+</aside>
+<main>
+  <div id="viewport" aria-label="单轨翻转三维动作视口：固定工字轨、小车与车货"></div>
+  <div class="caption"><div class="kicker">180° CIRCULAR ROLL ABOUT THE FIXED RAIL</div><strong>单根工字轨固定 · 小车绕纵向轴翻转 · 轨底倒挂回流</strong><p>仅显示原车模、同一根固定工字轨与真实旋转；不含支架、电机或传动装饰。</p></div>
+  <div class="top-actions"><button id="home-top" type="button" onclick="document.getElementById('home').click()">重置视角</button></div>
+  <div class="view-label">拖拽旋转视角 · 滚轮缩放 · 参考：Y 向上 / Z 沿工字轨纵向</div>
+  <div class="axis-hint"><b>+Z</b> 纵向翻转轴　·　车头恒朝 <b>+Z</b>　·　<b>−Z</b> 轨底侧反向送出</div>
+</main>
+<script type="module" src="/src/flipTrackPreview.js"></script>
+</body>
+</html>

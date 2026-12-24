@@ -1,0 +1,22 @@
+{
+  "id": "xyz-stage",
+  "name": "三轴取放台",
+  "category": "payload",
+  "capability": "plugin",
+  "source": "deploy/payloads/xyz-stage.payload.js",
+  "parameters": {
+    "baseWidth": { "type": "number", "role": "fixed", "label": "底板宽", "unit": "mm", "value": 172 },
+    "baseLength": { "type": "number", "role": "fixed", "label": "底板长", "unit": "mm", "value": 216 }
+  },
+  "connections": {
+    "type": "plugin", "apiVersion": 1, "anchor": "payloadMount", "readOnly": true,
+    "fields": [
+      { "key": "axisX", "label": "X轴位置", "type": "number", "unit": "mm", "optional": false },
+      { "key": "axisY", "label": "Y轴位置", "type": "number", "unit": "mm", "optional": false },
+      { "key": "axisZ", "label": "Z轴位置", "type": "number", "unit": "mm", "optional": false },
+      { "key": "grip", "label": "夹爪闭合", "type": "boolean", "unit": "", "optional": true }
+    ]
+  },
+  "compatibility": { "hostIds": ["rgv-dual", "rgv-pin-rack"] },
+  "display": { "previewId": "xyz-stage", "badge": "action", "map2d": false, "map3d": false, "sign": null, "whenInvalid": "freeze" }
+}

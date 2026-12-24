@@ -1,0 +1,422 @@
+{
+  "version": 2,
+  "lines": [
+    {
+      "id": "L01",
+      "name": "L01 · DEMO-01 R01",
+      "plateId": "friction",
+      "vehicle": {
+        "id": "RGV-01",
+        "driveType": "friction"
+      }
+    }
+  ],
+  "units": "mm",
+  "world": {
+    "axes": "+X east, +Z south, +Y up"
+  },
+  "signs": {
+    "templates": [
+      {
+        "id": "car",
+        "name": "小车运行",
+        "width": 236,
+        "height": 146,
+        "background": "#122238",
+        "opacity": 95,
+        "items": [
+          {
+            "id": "i1",
+            "type": "field",
+            "w": 206,
+            "h": 24,
+            "x": 16,
+            "y": 10,
+            "text": "",
+            "source": "name",
+            "color": "#81caff",
+            "font": 17,
+            "bold": true,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "i2",
+            "type": "line",
+            "w": 204,
+            "h": 4,
+            "x": 16,
+            "y": 40,
+            "text": "",
+            "source": "name",
+            "color": "#496078",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "l1",
+            "type": "text",
+            "w": 55,
+            "h": 24,
+            "x": 16,
+            "y": 50,
+            "text": "状态",
+            "source": "name",
+            "color": "#aec1da",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "v1",
+            "type": "field",
+            "w": 147,
+            "h": 24,
+            "x": 73,
+            "y": 50,
+            "text": "",
+            "source": "state",
+            "color": "#f1f6ff",
+            "font": 14,
+            "bold": false,
+            "align": "right",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "l2",
+            "type": "text",
+            "w": 55,
+            "h": 24,
+            "x": 16,
+            "y": 78,
+            "text": "区段",
+            "source": "name",
+            "color": "#aec1da",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "v2",
+            "type": "field",
+            "w": 147,
+            "h": 24,
+            "x": 73,
+            "y": 78,
+            "text": "",
+            "source": "zone",
+            "color": "#f1f6ff",
+            "font": 14,
+            "bold": false,
+            "align": "right",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "i3",
+            "type": "bar",
+            "w": 108,
+            "h": 20,
+            "x": 16,
+            "y": 109,
+            "text": "",
+            "source": "progress",
+            "color": "#36d5a3",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "i4",
+            "type": "number",
+            "w": 88,
+            "h": 24,
+            "x": 132,
+            "y": 107,
+            "text": "",
+            "source": "progress",
+            "color": "#f1f6ff",
+            "font": 14,
+            "bold": false,
+            "align": "right",
+            "unit": "%",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          }
+        ]
+      },
+      {
+        "id": "track",
+        "name": "轨道设备",
+        "width": 236,
+        "height": 112,
+        "background": "#122238",
+        "opacity": 95,
+        "items": [
+          {
+            "id": "i1",
+            "type": "field",
+            "w": 206,
+            "h": 24,
+            "x": 16,
+            "y": 10,
+            "text": "",
+            "source": "name",
+            "color": "#62dfc1",
+            "font": 17,
+            "bold": true,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "i2",
+            "type": "line",
+            "w": 204,
+            "h": 4,
+            "x": 16,
+            "y": 40,
+            "text": "",
+            "source": "name",
+            "color": "#496078",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "l1",
+            "type": "text",
+            "w": 55,
+            "h": 24,
+            "x": 16,
+            "y": 50,
+            "text": "标识",
+            "source": "name",
+            "color": "#aec1da",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "v1",
+            "type": "field",
+            "w": 147,
+            "h": 24,
+            "x": 73,
+            "y": 50,
+            "text": "",
+            "source": "id",
+            "color": "#f1f6ff",
+            "font": 14,
+            "bold": false,
+            "align": "right",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "l2",
+            "type": "text",
+            "w": 55,
+            "h": 24,
+            "x": 16,
+            "y": 76,
+            "text": "状态",
+            "source": "name",
+            "color": "#aec1da",
+            "font": 14,
+            "bold": false,
+            "align": "left",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          },
+          {
+            "id": "v2",
+            "type": "field",
+            "w": 147,
+            "h": 24,
+            "x": 73,
+            "y": 76,
+            "text": "",
+            "source": "state",
+            "color": "#f1f6ff",
+            "font": 14,
+            "bold": false,
+            "align": "right",
+            "unit": "",
+            "decimals": 0,
+            "choices": "0=空载,1=已载货",
+            "max": 100
+          }
+        ]
+      }
+    ],
+    "boards": [
+      {
+        "id": "b1",
+        "target": "vehicle:RGV-01",
+        "templateId": "car",
+        "enabled": true,
+        "mode": "timed",
+        "seconds": 30,
+        "x": 0,
+        "y": 70
+      },
+      {
+        "id": "b2",
+        "target": "module:L01-TR",
+        "templateId": "track",
+        "enabled": true,
+        "mode": "always",
+        "seconds": 30,
+        "x": 0,
+        "y": 53
+      },
+      {
+        "id": "b3",
+        "target": "module:L01-TL",
+        "templateId": "track",
+        "enabled": true,
+        "mode": "always",
+        "seconds": 30,
+        "x": 0,
+        "y": 132
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "L01-U1",
+      "lineId": "L01",
+      "moduleId": "straight",
+      "name": "L01 上直轨1",
+      "params": {
+        "length": 6000
+      },
+      "x": 3600,
+      "y": 0,
+      "z": 0,
+      "rot": 1.5707963268,
+      "station": {
+        "key": "P",
+        "offset": -1800
+      },
+      "markers": {
+        "rfid": [
+          {
+            "id": "0001",
+            "pathId": "through",
+            "offset": 2500,
+            "label": "",
+            "anchor": "rail-web",
+            "side": "left"
+          }
+        ],
+        "qrcode": [],
+        "mark": [],
+        "photoelectric": []
+      }
+    },
+    {
+      "id": "L01-TR",
+      "lineId": "L01",
+      "moduleId": "end-transfer",
+      "name": "L01 右端切轨",
+      "params": {
+        "pitch": 500,
+        "length": 600
+      },
+      "x": 6900,
+      "y": 0,
+      "z": 250,
+      "rot": 4.7123889804,
+      "station": null
+    },
+    {
+      "id": "L01-D1",
+      "lineId": "L01",
+      "moduleId": "straight",
+      "name": "L01 下直轨1",
+      "params": {
+        "length": 6000
+      },
+      "x": 3600,
+      "y": 0,
+      "z": 500,
+      "rot": 1.5707963268,
+      "station": {
+        "key": "A",
+        "offset": 1800
+      },
+      "markers": {
+        "rfid": [
+          {
+            "id": "0002",
+            "pathId": "through",
+            "offset": 3450,
+            "label": "",
+            "anchor": "rail-web",
+            "side": "right"
+          }
+        ],
+        "qrcode": [],
+        "mark": [],
+        "photoelectric": []
+      }
+    },
+    {
+      "id": "L01-TL",
+      "lineId": "L01",
+      "moduleId": "end-transfer",
+      "name": "L01 左端切轨",
+      "params": {
+        "pitch": 500,
+        "length": 600
+      },
+      "x": 300,
+      "y": 0,
+      "z": 250,
+      "rot": 1.5707963268,
+      "station": null
+    }
+  ]
+}

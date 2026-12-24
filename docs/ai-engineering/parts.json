@@ -1,0 +1,4378 @@
+{
+  "equipmentDesigner": {
+    "version": 1,
+    "units": {
+      "position": "mm",
+      "rotation": "deg",
+      "speed": "mm/s",
+      "mass": "kg"
+    },
+    "modes": [
+      "rule",
+      "physics"
+    ],
+    "motion": [
+      "slide",
+      "rotate"
+    ],
+    "assembly": {
+      "pose": "zero",
+      "partRotation": "XYZ",
+      "origin": "installation.origin",
+      "mountedRotation": "deck-Y",
+      "snap": {
+        "gridMm": 5,
+        "angleDeg": 15,
+        "plateMm": 8
+      },
+      "moveBoundMaterial": false
+    },
+    "picking": {
+      "slide": "plane-normal",
+      "rotate": [
+        "cylinder",
+        "circular-face"
+      ],
+      "requireConfirmation": true,
+      "fallback": "manual"
+    },
+    "flow": {
+      "optional": true,
+      "scope": "designer-only",
+      "actions": [
+        "move",
+        "wait",
+        "condition",
+        "pick",
+        "release",
+        "convey",
+        "parallel"
+      ],
+      "conditions": [
+        "occupied",
+        "empty",
+        "material"
+      ],
+      "limits": {
+        "steps": 300,
+        "parallel": 16,
+        "seconds": 3600,
+        "speed": 1000000
+      },
+      "units": {
+        "time": "s",
+        "slideSpeed": "mm/s",
+        "rotateSpeed": "deg/s"
+      },
+      "nestedParallel": false,
+      "release": "require-target-before-detach"
+    },
+    "templates": [
+      {
+        "id": "equipment-load",
+        "name": "背负机构",
+        "parameters": [
+          "installation",
+          "grip",
+          "joints"
+        ],
+        "connections": {
+          "anchor": "payloadMount",
+          "point": "grip"
+        },
+        "compatibility": {
+          "manualOnly": true,
+          "faces": [
+            {
+              "modelId": "rgv-dual",
+              "plateId": "deck",
+              "faceId": "top",
+              "widthMm": 216,
+              "lengthMm": 460.8
+            },
+            {
+              "modelId": "rgv-pin-rack",
+              "plateId": "deck",
+              "faceId": "top",
+              "widthMm": 180,
+              "lengthMm": 230.4
+            }
+          ]
+        },
+        "source": "web/src/equipment/templates.js",
+        "display": {
+          "route": "#/equipment",
+          "map2d": false,
+          "map3d": false,
+          "automatic": false,
+          "boards": {
+            "multiple": true,
+            "modes": [
+              "timed",
+              "always",
+              "hover",
+              "near"
+            ],
+            "mechanisms": [],
+            "dynamic": [
+              "joint",
+              "grip"
+            ]
+          }
+        }
+      },
+      {
+        "id": "equipment-dock-fixed",
+        "name": "固定平台",
+        "parameters": [
+          "position",
+          "rotation",
+          "slots"
+        ],
+        "connections": {
+          "station": "many-to-one",
+          "slotCapacity": 1,
+          "drive": "fixed"
+        },
+        "compatibility": {
+          "material": "equipment-material",
+          "transport": false
+        },
+        "source": "web/src/equipment/templates.js",
+        "display": {
+          "route": "#/equipment",
+          "map2d": false,
+          "map3d": false,
+          "automatic": false,
+          "boards": {
+            "multiple": true,
+            "modes": [
+              "timed",
+              "always",
+              "hover",
+              "near"
+            ],
+            "mechanisms": [],
+            "dynamic": [
+              "joint",
+              "slot"
+            ]
+          }
+        }
+      },
+      {
+        "id": "equipment-dock-belt",
+        "name": "皮带输送台",
+        "parameters": [
+          "position",
+          "rotation",
+          "slots",
+          "speed"
+        ],
+        "connections": {
+          "station": "many-to-one",
+          "slotCapacity": 1,
+          "drive": "belt"
+        },
+        "compatibility": {
+          "material": "equipment-material",
+          "transport": true
+        },
+        "source": "web/src/equipment/templates.js",
+        "display": {
+          "route": "#/equipment",
+          "map2d": false,
+          "map3d": false,
+          "automatic": false,
+          "boards": {
+            "multiple": true,
+            "modes": [
+              "timed",
+              "always",
+              "hover",
+              "near"
+            ],
+            "mechanisms": [],
+            "dynamic": [
+              "joint",
+              "slot",
+              "drive"
+            ]
+          }
+        }
+      },
+      {
+        "id": "equipment-dock-roller",
+        "name": "滚筒输送台",
+        "parameters": [
+          "position",
+          "rotation",
+          "slots",
+          "speed"
+        ],
+        "connections": {
+          "station": "many-to-one",
+          "slotCapacity": 1,
+          "drive": "roller"
+        },
+        "compatibility": {
+          "material": "equipment-material",
+          "transport": true
+        },
+        "source": "web/src/equipment/templates.js",
+        "display": {
+          "route": "#/equipment",
+          "map2d": false,
+          "map3d": false,
+          "automatic": false,
+          "boards": {
+            "multiple": true,
+            "modes": [
+              "timed",
+              "always",
+              "hover",
+              "near"
+            ],
+            "mechanisms": [],
+            "dynamic": [
+              "joint",
+              "slot",
+              "drive"
+            ]
+          }
+        }
+      },
+      {
+        "id": "equipment-material",
+        "name": "物料",
+        "parameters": [
+          "mass",
+          "position",
+          "rotation"
+        ],
+        "connections": {
+          "origin": "bottom-center",
+          "slot": "optional"
+        },
+        "compatibility": {
+          "independent": true
+        },
+        "source": "web/src/equipment/templates.js",
+        "display": {
+          "route": "#/equipment",
+          "map2d": false,
+          "map3d": false,
+          "automatic": false,
+          "boards": {
+            "multiple": true,
+            "modes": [
+              "timed",
+              "always",
+              "hover",
+              "near"
+            ],
+            "mechanisms": [],
+            "dynamic": [
+              "joint"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "payloadPolicy": {
+    "format": "rgv.payload/1",
+    "platformMajor": 1,
+    "apiVersion": 1,
+    "builtins": [
+      "side-lift",
+      "xyz-stage"
+    ],
+    "externalHosts": [
+      "rgv-dual",
+      "rgv-pin-rack"
+    ],
+    "anchor": "payloadMount",
+    "signedOnly": true,
+    "readOnly": true,
+    "autoMap": false
+  },
+  "spec": "rgv.parts/v1",
+  "projectSpec": "rgv.project/v1",
+  "scope": "frontend-simulation",
+  "coordinates": {
+    "x": "east",
+    "y": "up",
+    "z": "south",
+    "length": "mm",
+    "yaw": "deg",
+    "mapRotation": "rad",
+    "mmPerSceneUnit": 180
+  },
+  "join": {
+    "sameLine": true,
+    "samePlate": true,
+    "maxGapMm": 0.8,
+    "maxOutwardDot": -0.85,
+    "maxPeers": 1
+  },
+  "vehicleLinks": {
+    "defaults": {
+      "manyToMany": false,
+      "byPlate": {
+        "friction": [
+          "rgv-dual",
+          "rgv-single-head"
+        ],
+        "pin-rack": [
+          "rgv-pin-rack"
+        ]
+      }
+    },
+    "lineModes": {
+      "rgv-dual": "map",
+      "rgv-single-head": "manual",
+      "rgv-pin-rack": "map",
+      "rgv-suspended": "review",
+      "rgv-side-mounted": "review"
+    },
+    "requiresConfirmedFit": true,
+    "onMismatch": "keep-and-block"
+  },
+  "lines": [
+    {
+      "plateId": "friction",
+      "driveType": "friction",
+      "minVehicles": 1,
+      "vehicleIdScope": "map",
+      "rfidIdScope": "line",
+      "route": "closed-loop"
+    },
+    {
+      "plateId": "pin-rack",
+      "driveType": "pin-rack",
+      "minVehicles": 1,
+      "vehicleIdScope": "map",
+      "rfidIdScope": "line",
+      "route": "straight-shuttle",
+      "horizontal": true,
+      "oppositePortIds": true,
+      "sameFaceOverlap": false
+    }
+  ],
+  "layoutLimits": {
+    "frictionFlangeMm": 108,
+    "rackBaseWidthMm": 50,
+    "wheelbaseMm": 237.6,
+    "bridgeSeamPerEndMm": 2,
+    "minEndTransferLengthMm": 241.6,
+    "frictionWebCards": "同面按卡片长度检查，接缝两侧累计。不同线路按同高型材及横移范围复核。"
+  },
+  "drawings": {
+    "RGV-CAD-1": {
+      "parts": {
+        "track-straight": {
+          "layer": "RGV_{line}_RAIL",
+          "entity": "LINE",
+          "plate": "FRICTION"
+        },
+        "track-pin-rack": {
+          "layer": "RGV_{line}_RAIL",
+          "entity": "LINE",
+          "plate": "PIN-RACK"
+        },
+        "track-end-transfer": {
+          "layer": "RGV_{line}_END",
+          "entity": "LINE",
+          "plate": "FRICTION"
+        },
+        "attachment-rfid": {
+          "layer": "RGV_{line}_POINT",
+          "entity": "INSERT",
+          "block": "RGV_RFID"
+        },
+        "rgv-dual": {
+          "layer": "RGV_INFO",
+          "entity": "INSERT",
+          "block": "RGV_LINE",
+          "drive": "FRICTION"
+        },
+        "rgv-pin-rack": {
+          "layer": "RGV_INFO",
+          "entity": "INSERT",
+          "block": "RGV_LINE",
+          "drive": "PIN-RACK"
+        }
+      },
+      "stations": [
+        "RGV_P",
+        "RGV_A"
+      ],
+      "horizontalOnly": true,
+      "carSeparator": ","
+    },
+    "RGV-CAD-2": {
+      "carSeparator": ",",
+      "horizontalOnly": false,
+      "stations": [
+        "RGV_STOP"
+      ],
+      "blocks": {
+        "RGV_TRACK": [
+          "ID",
+          "PART",
+          "HEIGHT",
+          "OPEN"
+        ],
+        "RGV_STOP": [
+          "HOST",
+          "KEY",
+          "OFFSET"
+        ],
+        "RGV_MOUNT": [
+          "HOST",
+          "PART",
+          "ID",
+          "PATH",
+          "OFFSET"
+        ]
+      },
+      "reference": "XY 为模型原点，HEIGHT 为模型 Y 毫米，插入角为 yawDeg。OPEN 填全部开放端口，逗号分隔，无则填 -。",
+      "placement": "每个 drawing 参数必填，无关参数留 -。工位从直轨中心量取，附件从实体路径起点量取。插入点与里程投影须一致。分侧附件要求 SIDE。",
+      "parts": {
+        "track-straight": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "length": "LENGTH",
+            "slopeDeg": "SLOPEDEG"
+          }
+        },
+        "track-pin-rack": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "PIN-RACK",
+          "params": {
+            "length": "LENGTH"
+          }
+        },
+        "track-curve-left": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {}
+        },
+        "track-curve-right": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {}
+        },
+        "track-rotation-left": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {}
+        },
+        "track-rotation-right": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {}
+        },
+        "track-lift": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "length": "LENGTH",
+            "travel": "TRAVEL"
+          }
+        },
+        "track-translation": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "pitch": "PITCH",
+            "length": "LENGTH",
+            "opening": "OPENING"
+          }
+        },
+        "track-dual-transfer": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "length": "LENGTH",
+            "pitch": "PITCH"
+          }
+        },
+        "track-rot90": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "length": "LENGTH"
+          }
+        },
+        "track-end-transfer": {
+          "layer": "RGV_{line}_MODULE",
+          "entity": "INSERT",
+          "block": "RGV_TRACK",
+          "plate": "FRICTION",
+          "params": {
+            "pitch": "PITCH",
+            "length": "LENGTH"
+          }
+        },
+        "attachment-rfid": {
+          "layer": "RGV_{line}_MOUNT",
+          "entity": "INSERT",
+          "block": "RGV_MOUNT"
+        },
+        "attachment-qrcode": {
+          "layer": "RGV_{line}_MOUNT",
+          "entity": "INSERT",
+          "block": "RGV_MOUNT"
+        },
+        "attachment-mark": {
+          "layer": "RGV_{line}_MOUNT",
+          "entity": "INSERT",
+          "block": "RGV_MOUNT"
+        },
+        "attachment-sensor": {
+          "layer": "RGV_{line}_MOUNT",
+          "entity": "INSERT",
+          "block": "RGV_MOUNT"
+        },
+        "rgv-dual": {
+          "layer": "RGV_INFO",
+          "entity": "INSERT",
+          "block": "RGV_LINE",
+          "drive": "FRICTION"
+        },
+        "rgv-pin-rack": {
+          "layer": "RGV_INFO",
+          "entity": "INSERT",
+          "block": "RGV_LINE",
+          "drive": "PIN-RACK"
+        }
+      }
+    }
+  },
+  "defaultsAreEvidence": false,
+  "unknownCompatibility": "review",
+  "portGeometry": "local-at-default-params",
+  "parts": [
+    {
+      "id": "rgv-dual",
+      "name": "双头 RGV",
+      "category": "vehicle",
+      "capability": "map",
+      "source": "web/src/components/track-models/rgvVehicle.js",
+      "parameters": {
+        "deckLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckLength",
+          "unit": "mm",
+          "value": 460.8
+        },
+        "deckWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckWidth",
+          "unit": "mm",
+          "value": 216
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mountY",
+          "unit": "mm",
+          "value": 143.1
+        }
+      },
+      "connections": {
+        "type": "vehicle",
+        "anchor": "runway",
+        "forward": "+Z",
+        "plates": [
+          {
+            "id": "deck",
+            "label": "顶板",
+            "widthMm": 216,
+            "lengthMm": 460.8,
+            "faces": [
+              {
+                "id": "top",
+                "label": "上表面",
+                "normal": "+Y",
+                "anchor": "payloadMount",
+                "capacity": 1,
+                "payloadIds": [
+                  "pallet",
+                  "three_axis",
+                  "lift_dual_belt",
+                  "xyz-stage"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ],
+        "driveType": "friction"
+      },
+      "display": {
+        "previewId": "rgv-dual",
+        "badge": "static",
+        "map2d": false,
+        "map3d": true,
+        "sign": {
+          "mode": "timed",
+          "seconds": 30,
+          "templateId": "car",
+          "y": 70
+        },
+        "bodyMarks": {
+          "faces": [
+            "mainFront",
+            "mainBack",
+            "rearFront",
+            "rearBack"
+          ],
+          "widthMm": 132,
+          "heightMm": 44,
+          "origin": "top-left",
+          "orientation": "outside",
+          "independent": true,
+          "defaultBlank": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "tag",
+          "label": "当前 RFID",
+          "driver": "rfid",
+          "unit": ""
+        },
+        {
+          "key": "fault",
+          "label": "故障",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rgv-single-head",
+      "name": "窄型单车头 RGV",
+      "category": "vehicle",
+      "capability": "preview",
+      "source": "web/src/components/track-models/rgvSingleHeadVehicle.js",
+      "parameters": {
+        "deckLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckLength",
+          "unit": "mm",
+          "value": 230.4
+        },
+        "deckWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckWidth",
+          "unit": "mm",
+          "value": 180
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mountY",
+          "unit": "mm",
+          "value": 143.1
+        }
+      },
+      "connections": {
+        "type": "vehicle",
+        "anchor": "runway",
+        "forward": "+Z",
+        "plates": [
+          {
+            "id": "deck",
+            "label": "顶板",
+            "widthMm": 180,
+            "lengthMm": 230.4,
+            "faces": [
+              {
+                "id": "top",
+                "label": "上表面",
+                "normal": "+Y",
+                "anchor": "payloadMount",
+                "capacity": 1,
+                "payloadIds": []
+              }
+            ]
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ],
+        "driveType": "friction"
+      },
+      "display": {
+        "previewId": "rgv-single-head",
+        "badge": "static",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "bodyMarks": {
+          "faces": [
+            "mainFront",
+            "mainBack"
+          ],
+          "widthMm": 132,
+          "heightMm": 44,
+          "origin": "top-left",
+          "orientation": "outside",
+          "independent": true,
+          "defaultBlank": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "tag",
+          "label": "当前 RFID",
+          "driver": "rfid",
+          "unit": ""
+        },
+        {
+          "key": "fault",
+          "label": "故障",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rgv-pin-rack",
+      "name": "窄型单车头 RGV · 齿轮版",
+      "category": "vehicle",
+      "capability": "map",
+      "source": "web/src/components/track-models/rgvPinRackVehicle.js",
+      "parameters": {
+        "deckLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckLength",
+          "unit": "mm",
+          "value": 230.4
+        },
+        "deckWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "deckWidth",
+          "unit": "mm",
+          "value": 180
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mountY",
+          "unit": "mm",
+          "value": 143.1
+        },
+        "teeth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "驱动齿数",
+          "unit": "count",
+          "value": 10
+        },
+        "pitch": {
+          "type": "number",
+          "role": "fixed",
+          "label": "销距",
+          "unit": "mm",
+          "value": 12
+        }
+      },
+      "connections": {
+        "type": "vehicle",
+        "anchor": "upper-rack",
+        "forward": "+Z",
+        "plates": [
+          {
+            "id": "deck",
+            "label": "顶板",
+            "widthMm": 180,
+            "lengthMm": 230.4,
+            "faces": [
+              {
+                "id": "top",
+                "label": "上表面",
+                "normal": "+Y",
+                "anchor": "payloadMount",
+                "capacity": 1,
+                "payloadIds": [
+                  "xyz-stage"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "pin-rack"
+        ],
+        "driveType": "pin-rack"
+      },
+      "display": {
+        "previewId": "rgv-pin-rack",
+        "badge": "action",
+        "map2d": false,
+        "map3d": true,
+        "sign": {
+          "mode": "timed",
+          "seconds": 30,
+          "templateId": "car",
+          "y": 70
+        },
+        "bodyMarks": {
+          "faces": [
+            "mainFront",
+            "mainBack"
+          ],
+          "widthMm": 132,
+          "heightMm": 44,
+          "origin": "top-left",
+          "orientation": "outside",
+          "independent": true,
+          "defaultBlank": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "tag",
+          "label": "当前 RFID",
+          "driver": "rfid",
+          "unit": ""
+        },
+        {
+          "key": "fault",
+          "label": "故障",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rgv-suspended",
+      "name": "倒吊式升降天车",
+      "category": "vehicle",
+      "capability": "preview",
+      "source": "web/src/components/track-models/suspendedRgv.js",
+      "parameters": {
+        "plateWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "plateWidth",
+          "unit": "mm",
+          "value": 228
+        },
+        "plateLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "plateLength",
+          "unit": "mm",
+          "value": 450
+        },
+        "plateThickness": {
+          "type": "number",
+          "role": "fixed",
+          "label": "plateThickness",
+          "unit": "mm",
+          "value": 22
+        },
+        "retractedGap": {
+          "type": "number",
+          "role": "fixed",
+          "label": "retractedGap",
+          "unit": "mm",
+          "value": 132
+        },
+        "travel": {
+          "type": "number",
+          "role": "instance",
+          "label": "最大升降行程",
+          "unit": "mm",
+          "default": 240,
+          "min": 1,
+          "step": 1
+        },
+        "caseBottom": {
+          "type": "number",
+          "role": "fixed",
+          "label": "caseBottom",
+          "unit": "mm",
+          "value": 132
+        },
+        "drumX": {
+          "type": "number",
+          "role": "fixed",
+          "label": "drumX",
+          "unit": "mm",
+          "value": 69
+        },
+        "drumY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "drumY",
+          "unit": "mm",
+          "value": -37
+        },
+        "drumRadius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "drumRadius",
+          "unit": "mm",
+          "value": 22
+        },
+        "beltZ": {
+          "type": "number",
+          "role": "fixed",
+          "label": "beltZ",
+          "unit": "mm",
+          "value": 182
+        },
+        "beltWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "beltWidth",
+          "unit": "mm",
+          "value": 6
+        },
+        "clampWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "clampWidth",
+          "unit": "mm",
+          "value": 21
+        },
+        "clampLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "clampLength",
+          "unit": "mm",
+          "value": 29
+        },
+        "clampHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "clampHeight",
+          "unit": "mm",
+          "value": 8
+        },
+        "hoist": {
+          "type": "number",
+          "role": "instance",
+          "label": "当前下放高度",
+          "unit": "mm",
+          "default": 0,
+          "min": 0,
+          "step": 1
+        },
+        "speed": {
+          "type": "number",
+          "role": "instance",
+          "label": "升降速度",
+          "unit": "mm/s",
+          "default": 80,
+          "min": 0.01,
+          "step": 1
+        }
+      },
+      "connections": {
+        "type": "vehicle",
+        "anchor": "suspended",
+        "forward": "+Z",
+        "plates": [
+          {
+            "id": "hoist",
+            "label": "升降板",
+            "widthMm": 228,
+            "lengthMm": 450,
+            "faces": [
+              {
+                "id": "bottom",
+                "label": "下表面",
+                "normal": "-Y",
+                "anchor": "hoist-bottom",
+                "capacity": 1,
+                "payloadIds": []
+              }
+            ]
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ],
+        "driveType": null
+      },
+      "display": {
+        "previewId": "rgv-suspended",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "bodyMarks": {
+          "faces": [
+            "mainFront",
+            "mainBack",
+            "rearFront",
+            "rearBack"
+          ],
+          "widthMm": 132,
+          "heightMm": 44,
+          "origin": "top-left",
+          "orientation": "outside",
+          "independent": true,
+          "defaultBlank": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "hoist",
+              "name": "升降机构",
+              "field": "hoist"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "tag",
+          "label": "当前 RFID",
+          "driver": "rfid",
+          "unit": ""
+        },
+        {
+          "key": "fault",
+          "label": "故障",
+          "driver": "flag",
+          "unit": ""
+        },
+        {
+          "key": "travel",
+          "label": "最大升降行程",
+          "driver": "number",
+          "unit": "mm"
+        },
+        {
+          "key": "hoist",
+          "label": "当前下放高度",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "speed",
+          "label": "升降速度",
+          "driver": "number",
+          "unit": "mm/s"
+        }
+      ]
+    },
+    {
+      "id": "rgv-side-mounted",
+      "name": "侧挂式 RGV",
+      "category": "vehicle",
+      "capability": "preview",
+      "source": "web/src/components/track-models/sideMountedRgv.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "fixed",
+          "label": "length",
+          "unit": "mm",
+          "value": 480
+        },
+        "width": {
+          "type": "number",
+          "role": "fixed",
+          "label": "width",
+          "unit": "mm",
+          "value": 228
+        },
+        "height": {
+          "type": "number",
+          "role": "fixed",
+          "label": "height",
+          "unit": "mm",
+          "value": 204
+        },
+        "plateWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "plateWidth",
+          "unit": "mm",
+          "value": 182
+        },
+        "plateHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "plateHeight",
+          "unit": "mm",
+          "value": 184
+        },
+        "mastWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mastWidth",
+          "unit": "mm",
+          "value": 118
+        },
+        "mastHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mastHeight",
+          "unit": "mm",
+          "value": 628
+        },
+        "middleHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "middleHeight",
+          "unit": "mm",
+          "value": 596
+        },
+        "innerHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "innerHeight",
+          "unit": "mm",
+          "value": 564
+        },
+        "clampPitch": {
+          "type": "number",
+          "role": "fixed",
+          "label": "clampPitch",
+          "unit": "mm",
+          "value": 108
+        },
+        "toolLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "toolLength",
+          "unit": "mm",
+          "value": 494
+        },
+        "toolHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "toolHeight",
+          "unit": "mm",
+          "value": 216
+        },
+        "toolDepth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "toolDepth",
+          "unit": "mm",
+          "value": 114
+        },
+        "liftTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "liftTravel",
+          "unit": "mm",
+          "value": 1000
+        },
+        "jawTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "jawTravel",
+          "unit": "mm",
+          "value": 22
+        },
+        "reachTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "reachTravel",
+          "unit": "mm",
+          "value": 120
+        },
+        "outerStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "outerStroke",
+          "unit": "mm",
+          "value": 320
+        },
+        "middleStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "middleStroke",
+          "unit": "mm",
+          "value": 340
+        },
+        "innerStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "innerStroke",
+          "unit": "mm",
+          "value": 340
+        },
+        "railLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "railLength",
+          "unit": "mm",
+          "value": 1100
+        },
+        "excursion": {
+          "type": "number",
+          "role": "fixed",
+          "label": "excursion",
+          "unit": "mm",
+          "value": 190
+        },
+        "mountX": {
+          "type": "number",
+          "role": "fixed",
+          "label": "A 侧板外表面 X（示意）",
+          "unit": "mm",
+          "value": 114
+        },
+        "mountBX": {
+          "type": "number",
+          "role": "fixed",
+          "label": "B 侧板外表面 X（示意）",
+          "unit": "mm",
+          "value": -114
+        }
+      },
+      "connections": {
+        "type": "vehicle",
+        "anchor": "side-mount",
+        "forward": "+Z",
+        "plates": [
+          {
+            "id": "side-a",
+            "label": "A 侧板",
+            "widthMm": 182,
+            "lengthMm": 184,
+            "faces": [
+              {
+                "id": "outer",
+                "label": "外侧面",
+                "normal": "+X",
+                "anchor": "side-mount",
+                "capacity": 1,
+                "payloadIds": [
+                  "side-lift"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "side-b",
+            "label": "B 侧板",
+            "widthMm": 182,
+            "lengthMm": 184,
+            "faces": [
+              {
+                "id": "outer",
+                "label": "外侧面",
+                "normal": "-X",
+                "anchor": "side-mount",
+                "capacity": 1,
+                "payloadIds": [
+                  "side-lift"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [],
+        "driveType": null
+      },
+      "display": {
+        "previewId": "rgv-side-mounted",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "bodyMarks": {
+          "faces": [
+            "mainFront",
+            "mainBack",
+            "rearFront",
+            "rearBack"
+          ],
+          "widthMm": 132,
+          "heightMm": 44,
+          "origin": "top-left",
+          "orientation": "outside",
+          "independent": true,
+          "defaultBlank": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "tag",
+          "label": "当前 RFID",
+          "driver": "rfid",
+          "unit": ""
+        },
+        {
+          "key": "fault",
+          "label": "故障",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "payload-pallet",
+      "name": "标准托盘",
+      "category": "payload",
+      "capability": "preview",
+      "source": "web/src/components/track-models/payloadRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "fixed",
+          "label": "length",
+          "unit": "mm",
+          "value": 223.2
+        },
+        "width": {
+          "type": "number",
+          "role": "fixed",
+          "label": "width",
+          "unit": "mm",
+          "value": 176.4
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "背板挂点高度",
+          "unit": "mm",
+          "value": 143.1
+        }
+      },
+      "connections": {
+        "type": "payload",
+        "payloadId": "pallet",
+        "anchor": "payloadMount",
+        "actions": [
+          "cargo"
+        ]
+      },
+      "compatibility": {
+        "hostIds": [
+          "rgv-dual"
+        ]
+      },
+      "display": {
+        "previewId": "payload-pallet",
+        "badge": "static",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "crate",
+              "name": "料箱",
+              "field": "cargo"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "cargo",
+          "label": "有无物料",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "payload-three-axis",
+      "name": "三轴设备",
+      "category": "payload",
+      "capability": "preview",
+      "source": "web/src/components/track-models/payloadRegistry.js",
+      "parameters": {
+        "axisCount": {
+          "type": "number",
+          "role": "fixed",
+          "label": "正交轴数",
+          "unit": "count",
+          "value": 3
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "背板挂点高度",
+          "unit": "mm",
+          "value": 143.1
+        }
+      },
+      "connections": {
+        "type": "payload",
+        "payloadId": "three_axis",
+        "anchor": "payloadMount",
+        "actions": [
+          "axis"
+        ]
+      },
+      "compatibility": {
+        "hostIds": [
+          "rgv-dual"
+        ]
+      },
+      "display": {
+        "previewId": "payload-three-axis",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "x",
+              "name": "X 轴",
+              "field": "x"
+            },
+            {
+              "id": "y",
+              "name": "Y 轴",
+              "field": "y"
+            },
+            {
+              "id": "z",
+              "name": "Z 轴",
+              "field": "z"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "x",
+          "label": "X 轴位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "y",
+          "label": "Y 轴位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "z",
+          "label": "Z 轴位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "cargo",
+          "label": "有无物料",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "payload-lift-dual-belt",
+      "name": "顶升+双皮带线",
+      "category": "payload",
+      "capability": "preview",
+      "source": "web/src/components/track-models/payloadRegistry.js",
+      "parameters": {
+        "liftMin": {
+          "type": "number",
+          "role": "fixed",
+          "label": "liftMin",
+          "unit": "mm",
+          "value": 43.2
+        },
+        "liftMax": {
+          "type": "number",
+          "role": "fixed",
+          "label": "liftMax",
+          "unit": "mm",
+          "value": 93.6
+        },
+        "mountY": {
+          "type": "number",
+          "role": "fixed",
+          "label": "背板挂点高度",
+          "unit": "mm",
+          "value": 143.1
+        }
+      },
+      "connections": {
+        "type": "payload",
+        "payloadId": "lift_dual_belt",
+        "anchor": "payloadMount",
+        "actions": [
+          "lift",
+          "belt"
+        ]
+      },
+      "compatibility": {
+        "hostIds": [
+          "rgv-dual"
+        ]
+      },
+      "display": {
+        "previewId": "payload-lift-dual-belt",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "lift",
+              "name": "顶升平台",
+              "field": "lift"
+            },
+            {
+              "id": "belt",
+              "name": "双皮带",
+              "field": "belt"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "lift",
+          "label": "顶升高度",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "belt",
+          "label": "皮带方向（负 / 零 / 正）",
+          "driver": "number",
+          "unit": ""
+        },
+        {
+          "key": "cargo",
+          "label": "有无物料",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-straight",
+      "name": "直轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "轨长",
+          "unit": "mm",
+          "min": 200,
+          "max": 10000,
+          "step": 50,
+          "default": 1200
+        },
+        "slopeDeg": {
+          "type": "number",
+          "role": "drawing",
+          "label": "坡度",
+          "unit": "°",
+          "min": -89.9,
+          "max": 89.9,
+          "step": 0.1,
+          "default": 0
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "straight",
+        "entryPort": "in",
+        "ports": [
+          {
+            "id": "in",
+            "x": 0,
+            "y": 0,
+            "z": -600,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "入口"
+          },
+          {
+            "id": "out",
+            "x": 0,
+            "y": 0,
+            "z": 600,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "出口"
+          }
+        ],
+        "paths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out",
+            "lengthMm": 1200,
+            "label": "in → out"
+          }
+        ],
+        "actions": [],
+        "interlocks": []
+      },
+      "display": {
+        "previewId": "track-straight",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "color": "#94a3b8",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "occupied",
+          "label": "占用",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-pin-rack",
+      "name": "齿轮齿条直轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "轨长",
+          "unit": "mm",
+          "min": 200,
+          "max": 10000,
+          "step": 12,
+          "default": 480
+        },
+        "pinPitch": {
+          "type": "number",
+          "role": "fixed",
+          "label": "pinPitch",
+          "unit": "mm",
+          "value": 12
+        },
+        "pinDiameter": {
+          "type": "number",
+          "role": "fixed",
+          "label": "pinDiameter",
+          "unit": "mm",
+          "value": 7
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "pin-rack"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "straight",
+        "entryPort": "in",
+        "ports": [
+          {
+            "id": "in",
+            "x": 0,
+            "y": 0,
+            "z": -240,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "入口"
+          },
+          {
+            "id": "out",
+            "x": 0,
+            "y": 0,
+            "z": 240,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "出口"
+          }
+        ],
+        "paths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out",
+            "lengthMm": 480,
+            "label": "in → out"
+          }
+        ],
+        "actions": [],
+        "interlocks": []
+      },
+      "display": {
+        "previewId": "track-pin-rack",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "color": "#0d9488",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "occupied",
+          "label": "占用",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-curve-left",
+      "name": "固定弯轨 A（左弯）",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        },
+        "radius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "radius",
+          "unit": "mm",
+          "value": 300
+        },
+        "tangent": {
+          "type": "number",
+          "role": "fixed",
+          "label": "tangent",
+          "unit": "mm",
+          "value": 220
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "curve-left",
+        "entryPort": "entry",
+        "ports": [
+          {
+            "id": "entry",
+            "x": -233,
+            "y": 0,
+            "z": -287,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "入口"
+          },
+          {
+            "id": "exit",
+            "x": 287,
+            "y": 0,
+            "z": 233,
+            "dirX": 1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "出口"
+          }
+        ],
+        "paths": [
+          {
+            "id": "through",
+            "from": "entry",
+            "to": "exit"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "through",
+            "from": "entry",
+            "to": "exit",
+            "lengthMm": 911.191588,
+            "label": "entry → exit"
+          }
+        ],
+        "actions": [],
+        "interlocks": []
+      },
+      "display": {
+        "previewId": "track-curve-left",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "color": "#64748b",
+        "symbol": {
+          "family": "curve",
+          "key": "A",
+          "label": "左弯"
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "occupied",
+          "label": "占用",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-curve-right",
+      "name": "固定弯轨 B（右弯）",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        },
+        "radius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "radius",
+          "unit": "mm",
+          "value": 300
+        },
+        "tangent": {
+          "type": "number",
+          "role": "fixed",
+          "label": "tangent",
+          "unit": "mm",
+          "value": 220
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "curve-right",
+        "entryPort": "entry",
+        "ports": [
+          {
+            "id": "entry",
+            "x": 233,
+            "y": 0,
+            "z": -287,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "入口"
+          },
+          {
+            "id": "exit",
+            "x": -287,
+            "y": 0,
+            "z": 233,
+            "dirX": -1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "出口"
+          }
+        ],
+        "paths": [
+          {
+            "id": "through",
+            "from": "entry",
+            "to": "exit"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "through",
+            "from": "entry",
+            "to": "exit",
+            "lengthMm": 911.191588,
+            "label": "entry → exit"
+          }
+        ],
+        "actions": [],
+        "interlocks": []
+      },
+      "display": {
+        "previewId": "track-curve-right",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "color": "#64748b",
+        "symbol": {
+          "family": "curve",
+          "key": "B",
+          "label": "右弯"
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "occupied",
+          "label": "占用",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-rotation-left",
+      "name": "旋转切轨 A（左转分岔）",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        },
+        "radius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "分支半径",
+          "unit": "mm",
+          "value": 300
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ],
+        "excludedPlateIds": [
+          "pin-rack"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "rotation-left",
+        "entryPort": "common",
+        "ports": [
+          {
+            "id": "common",
+            "x": 0,
+            "y": 0,
+            "z": 204,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "公共口"
+          },
+          {
+            "id": "a",
+            "x": 0,
+            "y": 0,
+            "z": -501,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "A 口（直行）"
+          },
+          {
+            "id": "b",
+            "x": -452.2,
+            "y": 0,
+            "z": -300,
+            "dirX": -1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "B 口（分支）"
+          }
+        ],
+        "paths": [
+          {
+            "id": "a",
+            "from": "common",
+            "to": "a"
+          },
+          {
+            "id": "b",
+            "from": "common",
+            "to": "b"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "a",
+            "from": "common",
+            "to": "a",
+            "lengthMm": 705,
+            "label": "common → a"
+          },
+          {
+            "id": "b",
+            "from": "common",
+            "to": "b",
+            "lengthMm": 827.391588,
+            "label": "common → b"
+          }
+        ],
+        "actions": [
+          {
+            "id": "switch",
+            "label": "切换 A/B 口",
+            "control": "progress",
+            "min": 0,
+            "max": 1
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "switch-lock",
+            "type": "exclusion",
+            "description": "整个 0<t<1 切换过程禁止驶入，两端互锁",
+            "ports": [
+              "common",
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-rotation-left",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#38bdf8",
+        "symbol": {
+          "family": "rotation",
+          "key": "A",
+          "label": "左分岔"
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "guideA",
+              "name": "A 导向板",
+              "field": "guideA"
+            },
+            {
+              "id": "guideB",
+              "name": "B 导向板",
+              "field": "guideB"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "旋转角度",
+          "driver": "axis",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "track-rotation-right",
+      "name": "旋转切轨 B（右转分岔）",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        },
+        "radius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "分支半径",
+          "unit": "mm",
+          "value": 300
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ],
+        "excludedPlateIds": [
+          "pin-rack"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "rotation-right",
+        "entryPort": "common",
+        "ports": [
+          {
+            "id": "common",
+            "x": -204,
+            "y": 0,
+            "z": 0,
+            "dirX": -1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "公共口"
+          },
+          {
+            "id": "a",
+            "x": 501,
+            "y": 0,
+            "z": 0,
+            "dirX": 1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "A 口（直行）"
+          },
+          {
+            "id": "b",
+            "x": 300,
+            "y": 0,
+            "z": 452.2,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "B 口（分支）"
+          }
+        ],
+        "paths": [
+          {
+            "id": "a",
+            "from": "common",
+            "to": "a"
+          },
+          {
+            "id": "b",
+            "from": "common",
+            "to": "b"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "a",
+            "from": "common",
+            "to": "a",
+            "lengthMm": 705,
+            "label": "common → a"
+          },
+          {
+            "id": "b",
+            "from": "common",
+            "to": "b",
+            "lengthMm": 827.391588,
+            "label": "common → b"
+          }
+        ],
+        "actions": [
+          {
+            "id": "switch",
+            "label": "切换 A/B 口",
+            "control": "progress",
+            "min": 0,
+            "max": 1
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "switch-lock",
+            "type": "exclusion",
+            "description": "整个 0<t<1 切换过程禁止驶入，两端互锁",
+            "ports": [
+              "common",
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-rotation-right",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#38bdf8",
+        "symbol": {
+          "family": "rotation",
+          "key": "B",
+          "label": "右分岔"
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "guideA",
+              "name": "A 导向板",
+              "field": "guideA"
+            },
+            {
+              "id": "guideB",
+              "name": "B 导向板",
+              "field": "guideB"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "旋转角度",
+          "driver": "axis",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "track-servo-three-way",
+      "name": "伺服三向切轨",
+      "category": "track",
+      "capability": "preview",
+      "source": "web/src/components/track-models/servoThreeWayTrack.js",
+      "parameters": {
+        "angle": {
+          "type": "number",
+          "role": "fixed",
+          "label": "单侧转角",
+          "unit": "°",
+          "value": 90
+        },
+        "radius": {
+          "type": "number",
+          "role": "fixed",
+          "label": "弧轨半径",
+          "unit": "mm",
+          "value": 300
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "standalone",
+        "actions": [
+          "to-left",
+          "to-center",
+          "to-right"
+        ],
+        "rule": "左右换向先回中位。"
+      },
+      "display": {
+        "previewId": "track-servo-three-way",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "旋转角度",
+          "driver": "axis",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "track-translation",
+      "name": "平移切轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "pitch": {
+          "type": "number",
+          "role": "drawing",
+          "label": "中心距 / 横移行程",
+          "unit": "mm",
+          "min": 200,
+          "max": 4000,
+          "step": 10,
+          "default": 972.2
+        },
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "总长",
+          "unit": "mm",
+          "min": 200,
+          "max": 3000,
+          "step": 10,
+          "default": 860
+        },
+        "opening": {
+          "type": "number",
+          "role": "drawing",
+          "label": "活动轨开口",
+          "unit": "mm",
+          "min": 100,
+          "max": 2000,
+          "step": 10,
+          "default": 600
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "translation",
+        "entryPort": "a-rear",
+        "ports": [
+          {
+            "id": "a-rear",
+            "x": -486.1,
+            "y": 0,
+            "z": -430,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "A 线后端"
+          },
+          {
+            "id": "a-front",
+            "x": -486.1,
+            "y": 0,
+            "z": 430,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "A 线前端"
+          },
+          {
+            "id": "b-rear",
+            "x": 486.1,
+            "y": 0,
+            "z": -430,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "B 线后端"
+          },
+          {
+            "id": "b-front",
+            "x": 486.1,
+            "y": 0,
+            "z": 430,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "B 线前端"
+          }
+        ],
+        "paths": [
+          {
+            "id": "cross-a-b",
+            "from": "a-rear",
+            "to": "b-front",
+            "jumps": [
+              {
+                "index": 1,
+                "bridge": {
+                  "from": 0,
+                  "to": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "cross-b-a",
+            "from": "b-rear",
+            "to": "a-front",
+            "jumps": [
+              {
+                "index": 1,
+                "bridge": {
+                  "from": 1,
+                  "to": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "a-through",
+            "from": "a-rear",
+            "to": "a-front"
+          },
+          {
+            "id": "b-through",
+            "from": "b-rear",
+            "to": "b-front"
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "a-through",
+            "from": "a-rear",
+            "to": "a-front",
+            "lengthMm": 860,
+            "label": "A 线直通"
+          },
+          {
+            "id": "b-through",
+            "from": "b-rear",
+            "to": "b-front",
+            "lengthMm": 860,
+            "label": "B 线直通"
+          }
+        ],
+        "actions": [
+          {
+            "id": "translate",
+            "label": "载车平移",
+            "control": "progress",
+            "min": 0,
+            "max": 1
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "bridge-occupancy",
+            "type": "exclusive-occupancy",
+            "description": "同一时刻只允许一台车占用活动桥，横移过程禁止上下车",
+            "ports": [
+              "a-rear",
+              "a-front",
+              "b-rear",
+              "b-front"
+            ]
+          }
+        ],
+        "minLengthMinusOpeningMm": 20
+      },
+      "display": {
+        "previewId": "track-translation",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#a78bfa",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "bridge",
+              "name": "横移机构",
+              "field": "position"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "横移位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "onboard",
+          "label": "小车在桥上",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-dual-transfer",
+      "name": "双轨平移切轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "单根轨长",
+          "unit": "mm",
+          "default": 600,
+          "min": 200,
+          "max": 10000,
+          "step": 10
+        },
+        "pitch": {
+          "type": "number",
+          "role": "drawing",
+          "label": "中心距 / 行程",
+          "unit": "mm",
+          "default": 400,
+          "min": 200,
+          "max": 4000,
+          "step": 10
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "dual-transfer",
+        "entryPort": "main-in",
+        "ports": [
+          {
+            "id": "main-in",
+            "x": 0,
+            "y": 0,
+            "z": -300,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "主干道 · 后端"
+          },
+          {
+            "id": "main-out",
+            "x": 0,
+            "y": 0,
+            "z": 300,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "主干道 · 前端"
+          },
+          {
+            "id": "branch-in",
+            "x": 400,
+            "y": 0,
+            "z": -300,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "2 号位主轨 · 后端",
+            "branch": true
+          },
+          {
+            "id": "branch-out",
+            "x": 400,
+            "y": 0,
+            "z": 300,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "2 号位主轨 · 前端",
+            "branch": true
+          }
+        ],
+        "paths": [
+          {
+            "id": "main-through",
+            "from": "main-in",
+            "to": "main-out"
+          },
+          {
+            "id": "branch-through",
+            "from": "branch-in",
+            "to": "branch-out"
+          },
+          {
+            "id": "to-front",
+            "from": "main-in",
+            "to": "branch-out",
+            "jumps": [
+              {
+                "index": 1,
+                "bridge": {
+                  "from": 0,
+                  "to": 1
+                }
+              }
+            ]
+          },
+          {
+            "id": "to-rear",
+            "from": "main-out",
+            "to": "branch-in",
+            "jumps": [
+              {
+                "index": 1,
+                "bridge": {
+                  "from": 0,
+                  "to": 1
+                }
+              }
+            ]
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "main",
+            "lengthMm": 600,
+            "label": "主轨"
+          },
+          {
+            "id": "aux",
+            "lengthMm": 600,
+            "label": "副轨"
+          }
+        ],
+        "actions": [
+          {
+            "id": "translate",
+            "label": "主副轨同步横移",
+            "control": "progress",
+            "min": 0,
+            "max": 1
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "dual-moving",
+            "type": "switching",
+            "description": "横移时两轨均禁止进出，副轨对齐主干道后可通行。",
+            "ports": [
+              "main-in",
+              "main-out",
+              "branch-in",
+              "branch-out"
+            ]
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-dual-transfer",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#499bda",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "main",
+              "name": "主轨",
+              "field": "progress"
+            },
+            {
+              "id": "aux",
+              "name": "副轨",
+              "field": "progress"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "横移位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "onboard",
+          "label": "小车在桥上",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-telescopic-transfer",
+      "name": "两段伸缩式双轨切轨",
+      "category": "track",
+      "capability": "preview",
+      "source": "web/src/components/track-models/telescopicTransferTrack.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "fixed",
+          "label": "length",
+          "unit": "mm",
+          "value": 600
+        },
+        "servoTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "servoTravel",
+          "unit": "mm",
+          "value": 200
+        },
+        "cylinderTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "cylinderTravel",
+          "unit": "mm",
+          "value": 200
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "standalone",
+        "actions": [
+          "servo-out",
+          "cylinder-out",
+          "retract"
+        ],
+        "rule": "伺服先带两轨横移，气缸再推主轨。可先收气缸、先收伺服或同时收回。"
+      },
+      "display": {
+        "previewId": "track-telescopic-transfer",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "servo",
+              "name": "伺服横移",
+              "field": "servo"
+            },
+            {
+              "id": "cylinder",
+              "name": "气缸扩距",
+              "field": "cylinder"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "servo",
+          "label": "伺服位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "cylinder",
+          "label": "气缸行程",
+          "driver": "axis",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "track-rot90",
+      "name": "单轨 90° 旋转",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "旋转轨长",
+          "unit": "mm",
+          "min": 1000,
+          "max": 1200,
+          "step": 10,
+          "default": 1100
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "rot90_single",
+        "entryPort": "west",
+        "ports": [
+          {
+            "id": "west",
+            "x": -550,
+            "y": 0,
+            "z": 0,
+            "dirX": -1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "西口（X−）"
+          },
+          {
+            "id": "east",
+            "x": 550,
+            "y": 0,
+            "z": 0,
+            "dirX": 1,
+            "dirY": 0,
+            "dirZ": 0,
+            "label": "东口（X+）"
+          },
+          {
+            "id": "north",
+            "x": 0,
+            "y": 0,
+            "z": -550,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "北口（Z−）"
+          },
+          {
+            "id": "south",
+            "x": 0,
+            "y": 0,
+            "z": 550,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "南口（Z+）"
+          }
+        ],
+        "paths": [
+          {
+            "id": "a",
+            "from": "west",
+            "to": "east",
+            "progress": 0
+          },
+          {
+            "id": "b",
+            "from": "north",
+            "to": "south",
+            "progress": 1
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "a",
+            "from": "west",
+            "to": "east",
+            "lengthMm": 1100,
+            "label": "west → east"
+          },
+          {
+            "id": "b",
+            "from": "north",
+            "to": "south",
+            "lengthMm": 1100,
+            "label": "north → south"
+          }
+        ],
+        "actions": [
+          {
+            "id": "rotate90",
+            "label": "0° ↔ 90° 旋转",
+            "control": "progress",
+            "min": 0,
+            "max": 1,
+            "stops": [
+              {
+                "value": 0,
+                "label": "0° 直通 X 轴（west ↔ east）"
+              },
+              {
+                "value": 1,
+                "label": "90° 直通 Z 轴（north ↔ south）"
+              }
+            ]
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "rotate-lock",
+            "type": "exclusion",
+            "description": "0<t<1 旋转过程中四个端口全部禁止进车；t=0 仅 west/east 通行，t=1 仅 north/south 通行",
+            "ports": [
+              "west",
+              "east",
+              "north",
+              "south"
+            ],
+            "states": [
+              {
+                "progress": 0,
+                "open": [
+                  "west",
+                  "east"
+                ],
+                "closed": [
+                  "north",
+                  "south"
+                ]
+              },
+              {
+                "progress": 1,
+                "open": [
+                  "north",
+                  "south"
+                ],
+                "closed": [
+                  "west",
+                  "east"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-rot90",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#14b8a6",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "rotor",
+              "name": "旋转机构",
+              "field": "position"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "旋转角度",
+          "driver": "axis",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "track-lift",
+      "name": "提升切轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "活动轨长",
+          "unit": "mm",
+          "min": 640,
+          "max": 4000,
+          "step": 20,
+          "default": 1200
+        },
+        "travel": {
+          "type": "number",
+          "role": "drawing",
+          "label": "升降行程",
+          "unit": "mm",
+          "min": 100,
+          "max": 2000,
+          "step": 10,
+          "default": 700
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "lift",
+        "entryPort": "in",
+        "ports": [
+          {
+            "id": "in",
+            "x": 0,
+            "y": 0,
+            "z": -600,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": -1,
+            "label": "入口（后端，-Z）"
+          },
+          {
+            "id": "out",
+            "x": 0,
+            "y": 0,
+            "z": 600,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "出口（前端，+Z）"
+          }
+        ],
+        "paths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out",
+            "requiresUpperAligned": true,
+            "allowedPhases": [
+              "upper-idle"
+            ],
+            "gate": "runtime",
+            "activeProgress": [
+              0,
+              0
+            ]
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "through",
+            "from": "in",
+            "to": "out",
+            "lengthMm": 1200,
+            "label": "in → out"
+          }
+        ],
+        "actions": [
+          {
+            "id": "UP",
+            "label": "总成上升",
+            "control": "direction"
+          },
+          {
+            "id": "DOWN",
+            "label": "总成下降",
+            "control": "direction"
+          },
+          {
+            "id": "RESET",
+            "label": "复位到上位静止空轨",
+            "control": "reset"
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "endpoint-motion-interlock",
+            "type": "motion-gate",
+            "description": "仅上位对齐静止放通两端；升降中两端禁驶入/驶出，下位静止仍禁行，只有回到上位静止才重新开放。不布置固定门，不使用静止端位阻挡另一方向动作",
+            "ports": [
+              "in",
+              "out"
+            ],
+            "paths": [
+              "through"
+            ],
+            "requireRuntimeGate": true,
+            "lowerStaticAllowed": false,
+            "motionOnly": true,
+            "activeProgress": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "no-reversal-while-moving",
+            "type": "direction-switch-protection",
+            "description": "运动中仅允许 ADVANCE / 可选 RESET；拒绝重复同向与未到端提前换向。静止时相反方向不受静态位置或锁定判定阻挡",
+            "actions": [
+              "ADVANCE"
+            ],
+            "source": "direction-locked"
+          },
+          {
+            "id": "car-follows-rail",
+            "type": "moving-payload",
+            "description": "已在轨的车与活动工字轨作同组刚体，随整段轨道上升或下降，不检查空重、不校验整车在段，不增删车；车载顶升与本升降互不替代",
+            "actions": [
+              "UP",
+              "DOWN"
+            ],
+            "allowEmpty": true,
+            "allowLoaded": true,
+            "addOrRemoveVehicle": false
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-lift",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#22d3ee",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "platform",
+              "name": "升降机构",
+              "field": "position"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "提升位置（上 → 下）",
+          "driver": "axis",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "track-end-transfer",
+      "name": "端头单条切轨",
+      "category": "track",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackRegistry.js",
+      "parameters": {
+        "pitch": {
+          "type": "number",
+          "role": "drawing",
+          "label": "轨距",
+          "unit": "mm",
+          "default": 250,
+          "min": 100,
+          "max": 1000,
+          "step": 10
+        },
+        "length": {
+          "type": "number",
+          "role": "drawing",
+          "label": "活动轨长",
+          "unit": "mm",
+          "default": 470,
+          "min": 200,
+          "max": 900,
+          "step": 10
+        },
+        "flangeWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "翼缘宽度",
+          "unit": "mm",
+          "value": 108
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "rail",
+        "moduleId": "end-transfer",
+        "entryPort": "lane1",
+        "ports": [
+          {
+            "id": "lane1",
+            "x": -125,
+            "y": 0,
+            "z": 235,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "1 号位（局部 −X）"
+          },
+          {
+            "id": "lane2",
+            "x": 125,
+            "y": 0,
+            "z": 235,
+            "dirX": 0,
+            "dirY": 0,
+            "dirZ": 1,
+            "label": "2 号位（局部 +X）"
+          }
+        ],
+        "paths": [
+          {
+            "id": "transfer",
+            "from": "lane1",
+            "to": "lane2",
+            "progress": 0,
+            "jumps": [
+              {
+                "index": 1,
+                "bridge": {
+                  "from": 0,
+                  "to": 1
+                }
+              }
+            ]
+          }
+        ],
+        "installationPaths": [
+          {
+            "id": "transfer",
+            "lengthMm": 470,
+            "label": "活动轨"
+          }
+        ],
+        "actions": [
+          {
+            "id": "translate",
+            "label": "载车平移",
+            "control": "progress",
+            "min": 0,
+            "max": 1
+          }
+        ],
+        "interlocks": [
+          {
+            "id": "bridge-occupancy",
+            "type": "exclusion",
+            "description": "同一时刻只允许一台车占用活动桥，横移过程禁止上下车。",
+            "ports": [
+              "lane1",
+              "lane2"
+            ]
+          }
+        ]
+      },
+      "display": {
+        "previewId": "track-end-transfer",
+        "badge": "action",
+        "map2d": true,
+        "map3d": true,
+        "sign": {
+          "mode": "always",
+          "seconds": 30,
+          "templateId": "track",
+          "y": 132
+        },
+        "color": "#f59e0b",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "bridge",
+              "name": "横移机构",
+              "field": "position"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "position",
+          "label": "横移位置",
+          "driver": "axis",
+          "unit": "mm"
+        },
+        {
+          "key": "onboard",
+          "label": "小车在桥上",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "track-flip",
+      "name": "翻转轨（轨车同组）",
+      "category": "track",
+      "capability": "preview",
+      "source": "web/src/components/track-models/flipTrack.js",
+      "parameters": {
+        "railLengthMm": {
+          "type": "number",
+          "role": "preview",
+          "label": "单件轨长",
+          "unit": "mm",
+          "default": 520.8,
+          "min": 200
+        },
+        "roll": {
+          "type": "number",
+          "role": "fixed",
+          "label": "原位翻转幅度",
+          "unit": "°",
+          "value": 180
+        }
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction"
+        ]
+      },
+      "connections": {
+        "type": "standalone",
+        "actions": [
+          "flip-forward",
+          "flip-reverse",
+          "reset"
+        ],
+        "rule": "单轨与车货绕 Z 轴同组翻转，原位回转。"
+      },
+      "display": {
+        "previewId": "track-flip",
+        "badge": "flip",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "roll",
+              "name": "翻转机构",
+              "field": "roll"
+            },
+            {
+              "id": "vehicle",
+              "name": "随轨小车",
+              "field": "vehicleZ"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "roll",
+          "label": "翻转角度",
+          "driver": "axis",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "attachment-rfid",
+      "name": "RFID 卡片",
+      "category": "attachment",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackAttachments.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "fixed",
+          "label": "length",
+          "unit": "mm",
+          "value": 30,
+          "plateId": "friction"
+        },
+        "height": {
+          "type": "number",
+          "role": "fixed",
+          "label": "height",
+          "unit": "mm",
+          "value": 20,
+          "plateId": "friction"
+        },
+        "thickness": {
+          "type": "number",
+          "role": "fixed",
+          "label": "thickness",
+          "unit": "mm",
+          "value": 0.8,
+          "plateId": "friction"
+        },
+        "adhesive": {
+          "type": "number",
+          "role": "fixed",
+          "label": "adhesive",
+          "unit": "mm",
+          "value": 0.15,
+          "plateId": "friction"
+        },
+        "offset": {
+          "type": "number",
+          "role": "drawing",
+          "label": "沿实体轨的安装里程",
+          "unit": "mm",
+          "min": 0
+        }
+      },
+      "connections": {
+        "type": "mount",
+        "kind": "rfid",
+        "mounts": [
+          {
+            "plateId": "friction",
+            "anchor": "rail-web",
+            "face": "中间腹板",
+            "sided": true,
+            "startMarginMm": 0,
+            "endMarginMm": 0
+          },
+          {
+            "plateId": "pin-rack",
+            "anchor": "rack-tag",
+            "label": "RFID",
+            "face": "侧面白色贴片",
+            "sided": true,
+            "length": 68,
+            "height": 14,
+            "startMarginMm": 34,
+            "endMarginMm": 34
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction",
+          "pin-rack"
+        ]
+      },
+      "display": {
+        "previewId": "attachment-rfid",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "label": {
+          "field": "id",
+          "fontPx": 14,
+          "leader": true
+        },
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "id",
+          "label": "地图安装编号",
+          "driver": "anchor",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attachment-qrcode",
+      "name": "二维码定位贴",
+      "category": "attachment",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackAttachments.js",
+      "parameters": {
+        "length": {
+          "type": "number",
+          "role": "fixed",
+          "label": "length",
+          "unit": "mm",
+          "value": 30,
+          "plateId": "friction"
+        },
+        "height": {
+          "type": "number",
+          "role": "fixed",
+          "label": "height",
+          "unit": "mm",
+          "value": 20,
+          "plateId": "friction"
+        },
+        "thickness": {
+          "type": "number",
+          "role": "fixed",
+          "label": "thickness",
+          "unit": "mm",
+          "value": 0.8,
+          "plateId": "friction"
+        },
+        "adhesive": {
+          "type": "number",
+          "role": "fixed",
+          "label": "adhesive",
+          "unit": "mm",
+          "value": 0.15,
+          "plateId": "friction"
+        },
+        "offset": {
+          "type": "number",
+          "role": "drawing",
+          "label": "沿实体轨的安装里程",
+          "unit": "mm",
+          "min": 0
+        }
+      },
+      "connections": {
+        "type": "mount",
+        "kind": "qrcode",
+        "mounts": [
+          {
+            "plateId": "friction",
+            "anchor": "rail-web",
+            "face": "中间腹板",
+            "sided": true,
+            "startMarginMm": 0,
+            "endMarginMm": 0
+          },
+          {
+            "plateId": "pin-rack",
+            "anchor": "rack-tag",
+            "label": "二维码",
+            "face": "侧面定位贴",
+            "sided": true,
+            "length": 30,
+            "height": 14,
+            "startMarginMm": 15,
+            "endMarginMm": 15
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction",
+          "pin-rack"
+        ]
+      },
+      "display": {
+        "previewId": "attachment-qrcode",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "label": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "id",
+          "label": "地图安装编号",
+          "driver": "anchor",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attachment-mark",
+      "name": "Mark 片",
+      "category": "attachment",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackAttachments.js",
+      "parameters": {
+        "stepLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "stepLength",
+          "unit": "mm",
+          "value": 30
+        },
+        "gap": {
+          "type": "number",
+          "role": "fixed",
+          "label": "gap",
+          "unit": "mm",
+          "value": 1
+        },
+        "height": {
+          "type": "number",
+          "role": "fixed",
+          "label": "height",
+          "unit": "mm",
+          "value": 12
+        },
+        "thickness": {
+          "type": "number",
+          "role": "fixed",
+          "label": "thickness",
+          "unit": "mm",
+          "value": 1
+        },
+        "insertion": {
+          "type": "number",
+          "role": "fixed",
+          "label": "insertion",
+          "unit": "mm",
+          "value": 3
+        },
+        "offset": {
+          "type": "number",
+          "role": "drawing",
+          "label": "沿实体轨的安装里程",
+          "unit": "mm",
+          "min": 0
+        }
+      },
+      "connections": {
+        "type": "mount",
+        "kind": "mark",
+        "mounts": [
+          {
+            "plateId": "friction",
+            "anchor": "rail-top",
+            "face": "上翼缘",
+            "sided": false,
+            "startMarginMm": 0,
+            "endMarginMm": 0
+          },
+          {
+            "plateId": "pin-rack",
+            "anchor": "rack-slot",
+            "label": "Mark 片",
+            "face": "RFID 下方侧槽",
+            "sided": true,
+            "length": 61,
+            "startMarginMm": 30.5,
+            "endMarginMm": 30.5
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction",
+          "pin-rack"
+        ]
+      },
+      "display": {
+        "previewId": "attachment-mark",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "label": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "id",
+          "label": "地图安装编号",
+          "driver": "anchor",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attachment-sensor",
+      "name": "传感器（含支架）",
+      "category": "attachment",
+      "capability": "map",
+      "source": "web/src/components/track-models/trackAttachments.js",
+      "parameters": {
+        "width": {
+          "type": "number",
+          "role": "fixed",
+          "label": "width",
+          "unit": "mm",
+          "value": 12
+        },
+        "bodyHeight": {
+          "type": "number",
+          "role": "fixed",
+          "label": "bodyHeight",
+          "unit": "mm",
+          "value": 28.5
+        },
+        "height": {
+          "type": "number",
+          "role": "fixed",
+          "label": "height",
+          "unit": "mm",
+          "value": 39.5
+        },
+        "depth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "depth",
+          "unit": "mm",
+          "value": 9
+        },
+        "mountingPitch": {
+          "type": "number",
+          "role": "fixed",
+          "label": "mountingPitch",
+          "unit": "mm",
+          "value": 6
+        },
+        "offset": {
+          "type": "number",
+          "role": "drawing",
+          "label": "沿实体轨的安装里程",
+          "unit": "mm",
+          "min": 0
+        }
+      },
+      "connections": {
+        "type": "mount",
+        "kind": "photoelectric",
+        "mounts": [
+          {
+            "plateId": "friction",
+            "anchor": "rail-side",
+            "face": "侧面支架",
+            "sided": true,
+            "legacyAnchor": "rail-underside",
+            "startMarginMm": 0,
+            "endMarginMm": 0
+          },
+          {
+            "plateId": "pin-rack",
+            "anchor": "rack-support",
+            "label": "传感器",
+            "face": "下方横梁 · 轨外侧支撑",
+            "sided": true,
+            "length": 40,
+            "thickness": 1,
+            "startMarginMm": 20,
+            "endMarginMm": 20
+          }
+        ]
+      },
+      "compatibility": {
+        "plateIds": [
+          "friction",
+          "pin-rack"
+        ]
+      },
+      "display": {
+        "previewId": "attachment-sensor",
+        "badge": "static",
+        "map2d": true,
+        "map3d": true,
+        "sign": null,
+        "label": null,
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": []
+        }
+      },
+      "motion": [
+        {
+          "key": "detected",
+          "label": "检测到物体",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "side-lift",
+      "name": "侧挂升降双夹爪",
+      "category": "payload",
+      "capability": "plugin",
+      "source": "deploy/payloads/side-lift.payload.js",
+      "parameters": {
+        "liftTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "三级升降总行程",
+          "unit": "mm",
+          "value": 1000
+        },
+        "jawTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "单指内移行程（示意）",
+          "unit": "mm",
+          "value": 22
+        },
+        "clampPitch": {
+          "type": "number",
+          "role": "fixed",
+          "label": "两夹座中心距（示意）",
+          "unit": "mm",
+          "value": 108
+        },
+        "outerStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "外柱行程（示意）",
+          "unit": "mm",
+          "value": 320
+        },
+        "middleStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "中柱行程（示意）",
+          "unit": "mm",
+          "value": 340
+        },
+        "innerStroke": {
+          "type": "number",
+          "role": "fixed",
+          "label": "内柱行程（示意）",
+          "unit": "mm",
+          "value": 340
+        },
+        "reachTravel": {
+          "type": "number",
+          "role": "fixed",
+          "label": "左右夹爪各自外伸行程（示意）",
+          "unit": "mm",
+          "value": 120
+        }
+      },
+      "connections": {
+        "type": "plugin",
+        "apiVersion": 1,
+        "anchor": "side-mount",
+        "readOnly": true,
+        "fields": [
+          {
+            "key": "height",
+            "label": "升降高度",
+            "type": "number",
+            "unit": "mm",
+            "optional": false
+          },
+          {
+            "key": "grip",
+            "label": "夹爪闭合",
+            "type": "boolean",
+            "unit": "",
+            "optional": false
+          },
+          {
+            "key": "leftReach",
+            "label": "左爪伸出",
+            "type": "number",
+            "unit": "mm",
+            "optional": true
+          },
+          {
+            "key": "rightReach",
+            "label": "右爪伸出",
+            "type": "number",
+            "unit": "mm",
+            "optional": true
+          }
+        ]
+      },
+      "compatibility": {
+        "hostIds": [
+          "rgv-side-mounted"
+        ]
+      },
+      "display": {
+        "previewId": "side-lift",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "whenInvalid": "freeze",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "outer",
+              "name": "一级升降",
+              "field": "outer"
+            },
+            {
+              "id": "middle",
+              "name": "二级升降",
+              "field": "middle"
+            },
+            {
+              "id": "inner",
+              "name": "三级升降",
+              "field": "inner"
+            },
+            {
+              "id": "left",
+              "name": "左夹爪",
+              "field": "leftReach"
+            },
+            {
+              "id": "right",
+              "name": "右夹爪",
+              "field": "rightReach"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "height",
+          "label": "升降高度",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "grip",
+          "label": "夹爪闭合",
+          "driver": "plugin",
+          "unit": ""
+        },
+        {
+          "key": "leftReach",
+          "label": "左爪伸出",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "rightReach",
+          "label": "右爪伸出",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "cargo",
+          "label": "有无物料",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "xyz-stage",
+      "name": "三轴取放台",
+      "category": "payload",
+      "capability": "plugin",
+      "source": "deploy/payloads/xyz-stage.payload.js",
+      "parameters": {
+        "baseWidth": {
+          "type": "number",
+          "role": "fixed",
+          "label": "底板宽",
+          "unit": "mm",
+          "value": 172
+        },
+        "baseLength": {
+          "type": "number",
+          "role": "fixed",
+          "label": "底板长",
+          "unit": "mm",
+          "value": 216
+        }
+      },
+      "connections": {
+        "type": "plugin",
+        "apiVersion": 1,
+        "anchor": "payloadMount",
+        "readOnly": true,
+        "fields": [
+          {
+            "key": "axisX",
+            "label": "X轴位置",
+            "type": "number",
+            "unit": "mm",
+            "optional": false
+          },
+          {
+            "key": "axisY",
+            "label": "Y轴位置",
+            "type": "number",
+            "unit": "mm",
+            "optional": false
+          },
+          {
+            "key": "axisZ",
+            "label": "Z轴位置",
+            "type": "number",
+            "unit": "mm",
+            "optional": false
+          },
+          {
+            "key": "grip",
+            "label": "夹爪闭合",
+            "type": "boolean",
+            "unit": "",
+            "optional": true
+          }
+        ]
+      },
+      "compatibility": {
+        "hostIds": [
+          "rgv-dual",
+          "rgv-pin-rack"
+        ]
+      },
+      "display": {
+        "previewId": "xyz-stage",
+        "badge": "action",
+        "map2d": false,
+        "map3d": false,
+        "sign": null,
+        "whenInvalid": "freeze",
+        "boards": {
+          "multiple": true,
+          "modes": [
+            "timed",
+            "always",
+            "hover",
+            "near"
+          ],
+          "mechanisms": [
+            {
+              "id": "x",
+              "name": "X 轴",
+              "field": "axisX"
+            },
+            {
+              "id": "y",
+              "name": "Y 轴",
+              "field": "axisY"
+            },
+            {
+              "id": "z",
+              "name": "Z 轴",
+              "field": "axisZ"
+            },
+            {
+              "id": "gripper",
+              "name": "夹爪",
+              "field": "grip"
+            }
+          ]
+        }
+      },
+      "motion": [
+        {
+          "key": "axisX",
+          "label": "X轴位置",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "axisY",
+          "label": "Y轴位置",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "axisZ",
+          "label": "Z轴位置",
+          "driver": "plugin",
+          "unit": "mm"
+        },
+        {
+          "key": "grip",
+          "label": "夹爪闭合",
+          "driver": "plugin",
+          "unit": ""
+        },
+        {
+          "key": "cargo",
+          "label": "有无物料",
+          "driver": "flag",
+          "unit": ""
+        }
+      ]
+    }
+  ]
+}
