@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 [CmdletBinding()]
 param([switch]$Elevated)
 $ErrorActionPreference = 'Stop'
@@ -44,20 +44,24 @@ function Ensure-CollectorFirewallRule([string]$Name, [string]$Program, [int]$Por
 }
 
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (!$isAdmin) {
+  if ($Elevated) { throw '请接受 UAC 提权后继续部署；未获得管理员权限。' }
   try {
     $command = "& '" + $PSCommandPath.Replace("'", "''") + "' -Elevated"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
     $child = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs -Wait -PassThru `
       -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    if ($null -eq $child) { throw '没有返回管理员安装进程。' }
     exit $child.ExitCode
   } catch {
-    Write-Host "未启动管理员安装向导：$($_.Exception.Message)" -ForegroundColor Red
-    Read-Host '按 Enter 退出'
+    try {
+      Write-Host "未启动管理员安装向导：$($_.Exception.Message)" -ForegroundColor Red
+      Read-Host '按 Enter 退出'
+    } catch {}
     exit 1
   }
 }
-
 try {
   $root = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
   if ($root.StartsWith('\\') -or !(Test-Path -LiteralPath (Join-Path $root 'RgvCollector.exe') -PathType Leaf)) {
@@ -184,10 +188,10 @@ try {
   Write-Host ''
   Write-Host '首次部署完成。请在笔记本核对并导入 update-center\server.cer，然后打开上方 HTTPS 地址。' -ForegroundColor Green
   Write-Host '升级中心证书指纹已由安装脚本输出。核对时不要跳过浏览器证书错误。'
-  Read-Host '按 Enter 关闭安装向导'
+  try { Read-Host '按 Enter 关闭安装向导' } catch {}
 } catch {
   Write-Host "部署未完成：$($_.Exception.Message)" -ForegroundColor Red
   Write-Host '未覆盖现有 Windows 服务。若采集服务已成功安装，请修正提示的问题后重新运行向导。'
-  Read-Host '按 Enter 关闭安装向导'
+  try { Read-Host '按 Enter 关闭安装向导' } catch {}
   exit 1
 }

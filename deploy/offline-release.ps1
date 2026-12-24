@@ -1,4 +1,4 @@
-# Run from Windows PowerShell or PowerShell 7 with local NuGet cache and web/node_modules.
+﻿# Run from Windows PowerShell or PowerShell 7 with local NuGet cache and web/node_modules.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][ValidatePattern('^1\.\d{1,5}\.\d{1,5}$')][string]$Version,
