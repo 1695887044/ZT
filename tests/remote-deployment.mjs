@@ -56,6 +56,13 @@ test('laptop setup guide matches certificate, trust, network, and signed-upload 
   ]) assert.ok(guide.includes(text), `laptop guide should explain ${text}`)
 })
 
+test('remote upgrade manual describes the published full-package version and private-LAN Web setup', () => {
+  const manual = read('docs/远程升级中心.md')
+  assert.match(manual, /1\.0\.4 完整发行包根目录附带一键部署工具和\[笔记本远程升级配置指南\]/)
+  assert.match(manual, /Web 管理页设为本机及所有私有 IPv4 网卡可访问/)
+  assert.doesNotMatch(manual, /将 Web 管理页设为 `127\.0\.0\.1`/)
+})
+
 test('one-click setup enables private-LAN Web and limits Web/TCP firewall to the local subnet', () => {
   const setup = read('deploy/一键部署远程升级.ps1')
   assert.match(setup, /\$cfg\.tcp\.listenAddress = '0\.0\.0\.0'/)
