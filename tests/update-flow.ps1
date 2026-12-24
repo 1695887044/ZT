@@ -80,4 +80,17 @@ python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); assert db.execut
 Assert-FieldResult ($LASTEXITCODE -eq 0) 'per-project migration preserves old samples'
 Invoke-FixtureUpdate -Command @('rollback',$app)
 Assert-FieldResult ((Invoke-RestMethod "$base/api/status" -NoProxy).version -eq $release.version) 'live program rollback'
+# 停机成功但备份阶段文件被外部占用：升级必须失败并自动重启原版本通过健康检查。
+$lockFileDir=Join-Path $app 'payloads'
+$null=New-Item -ItemType Directory -Path $lockFileDir -Force
+$lockFile=Join-Path $lockFileDir 'lock-holder.dat'
+[IO.File]::WriteAllText($lockFile,'held')
+$cfgHashBefore=Get-Digest "$app/config/service.json"
+$runPidBefore=(Invoke-RestMethod "$base/api/status" -NoProxy).processId
+$heldStream=[IO.File]::Open($lockFile,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+try {
+  Invoke-FixtureUpdate -Command @('apply',$app,"$test/delta.rgvupdate") -Reject
+} finally { $heldStream.Dispose() }
+$backState=Invoke-RestMethod "$base/api/status" -NoProxy
+Assert-FieldResult ($backState.version -eq $release.version -and $backState.processId -ne $runPidBefore -and $backState.tcp.listening -and (Get-Digest "$app/config/service.json") -eq $cfgHashBefore -and (Get-Content -Raw -LiteralPath $lockFile) -eq 'held') 'backup failure after stop auto-restarts previous version'
 Stop-FixtureCollector

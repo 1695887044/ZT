@@ -39,6 +39,7 @@ internal sealed class Collector : IDisposable
     private record TcpState(bool Listening, int RuntimePort);
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     private readonly int tcpPort;
+    private int runningPid;
     private Status? StatusOf() => JsonSerializer.Deserialize<Status>(http.GetStringAsync("api/status").GetAwaiter().GetResult(), Options);
     internal Collector(string path)
     {
@@ -74,6 +75,7 @@ internal sealed class Collector : IDisposable
         }
         if (status == null || !Same(status.Home,root) || status.RestartRequired) throw new InvalidOperationException("运行目录不匹配或监听设置待重启，请先核对服务配置。");
         Running = true;
+        runningPid = status.ProcessId;
         if (status.IsWindowsService)
         {
             Require(sameService && status.ServiceName == serviceName, "服务路径或名称与当前目录不匹配，请从部署电脑核对注册参数。");
@@ -86,9 +88,40 @@ internal sealed class Collector : IDisposable
             Require(Same(process.MainModule!.FileName,exe),"运行进程与所选程序目录不匹配。");
         }
     }
-    private void EnsureStopped()
+    // 只验证程序文件句柄已释放。Windows 服务先向 SCM 报 Stopped 再完成进程退出，
+    // 因此这里必须有界重试，不能在 SCM 刚报停止时单次打开失败后直接报错。
+    internal void EnsureStopped(TimeSpan? timeout = null)
     {
-        using var check = File.Open(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var budget = timeout ?? TimeSpan.FromSeconds(15);
+        var timer = Stopwatch.StartNew();
+        Exception? last = null;
+        while (true)
+        {
+            try
+            {
+                using var check = File.Open(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                last = ex;
+                if (timer.Elapsed >= budget)
+                    throw new IOException($"停机后程序文件仍被占用（已等待 {budget.TotalSeconds:0} 秒），请检查残留进程或安全软件：{exe}", last);
+                Thread.Sleep((int)Math.Clamp((budget - timer.Elapsed).TotalMilliseconds, 1, 200));
+            }
+        }
+    }
+    private static void WaitForProcessExit(int pid, TimeSpan timeout)
+    {
+        Process? target;
+        try { target = Process.GetProcessById(pid); }
+        catch (ArgumentException) { return; } // 进程已退出
+        using (target)
+        {
+            try { if (target.HasExited) return; }
+            catch (InvalidOperationException) { return; }
+            Require(target.WaitForExit((int)timeout.TotalMilliseconds), $"等待采集服务进程（PID {pid}）退出超时。");
+        }
     }
     internal void Stop()
     {
@@ -97,6 +130,7 @@ internal sealed class Collector : IDisposable
             service.Refresh();
             if (service.Status != ServiceControllerStatus.Stopped && service.Status != ServiceControllerStatus.StopPending) service.Stop(false);
             service.WaitForStatus(ServiceControllerStatus.Stopped,TimeSpan.FromSeconds(45));
+            if (runningPid > 0) WaitForProcessExit(runningPid, TimeSpan.FromSeconds(30));
         }
         else if (process is {HasExited:false})
         {
@@ -123,11 +157,17 @@ internal sealed class Collector : IDisposable
         if (!Running) return;
         if (service != null)
         {
-            service.Start();
-            service.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(45));
+            service.Refresh();
+            if (service.Status != ServiceControllerStatus.Running)
+            {
+                if (service.Status != ServiceControllerStatus.StartPending) service.Start();
+                service.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(45));
+            }
         }
         else
         {
+            // 回滚重入时若旧进程仍存活，不重复拉起，由后续 Healthy 统一核验版本与监听。
+            if (process is {HasExited:false}) return;
             launching = true;
             process?.Dispose();
             process = null;

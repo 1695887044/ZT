@@ -314,8 +314,9 @@ internal sealed class Update
             {
                 Report("确认停机，备份配置、数据库、项目和插件。");
                 progress?.Invoke(UpdateStep.Stop);
-                host.Stop();
+                // 在停机调用之前记录原运行状态：Stop 中途失败（如文件锁未释放）也必须由回滚分支重启原程序。
                 stopped = host.Running;
+                host.Stop();
                 progress?.Invoke(UpdateStep.Backup);
                 foreach (var data in DataRoots(host,root)) CopyTree(data,At(At(job,"snapshot"),Path.GetFileName(data)));
             }
