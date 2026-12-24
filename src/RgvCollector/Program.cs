@@ -112,6 +112,7 @@ app.MapPost("/api/collection/activate", (CollectionChange change) => collection.
 app.MapApi();
 app.MapRfid();
 app.MapWebAccess();
+app.MapUpdateCenter(paths);
 app.MapPayloadPlugins(paths);
 app.MapTwinProjects(paths);
 

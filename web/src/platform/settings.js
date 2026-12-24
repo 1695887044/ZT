@@ -18,7 +18,8 @@ export const settings = {
       pages: [
         { key: 'xpico', label: '模块配置', icon: 'M4 7h16v10H4z M8 12h8 M12 9.5v5', load: () => import('../views/XpicoView.vue') },
         { key: 'service', label: '服务配置', icon: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 4v6 M9 14v6', load: () => import('../views/ServiceView.vue') },
-        { key: 'plugins', label: '插件管理', icon: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3', load: () => import('../views/PluginManagementView.vue') }
+        { key: 'plugins', label: '插件管理', icon: 'M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3', load: () => import('../views/PluginManagementView.vue') },
+        { key: 'upgrade', label: '系统升级', icon: 'M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4', load: () => import('../views/UpgradeView.vue') }
       ]
     }
   ]

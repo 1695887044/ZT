@@ -16,6 +16,7 @@ internal record Receipt(byte[] Content, byte[] Signature);
 internal static class Package
 {
     public const string Exe = "RgvCollector.exe", Web = "wwwroot", Index = "wwwroot/index.html", Stamp = "release.rgv";
+    public const long MaxPackageBytes = 1_100_000_000;
     public const string Format = "rgv.collector.win-x64/1";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 10
@@ -104,10 +105,10 @@ internal static class Package
         CopyExactly(stream,data,entry.Length);
         return data.ToArray();
     }
-    public static (Receipt Stamp, Release Manifest) Read(string zipPath, string? stage = null, string? current = null)
+    public static (Receipt Stamp, Release Manifest) Read(string zipPath, string? stage = null, string? current = null, bool verifyContents = false)
     {
         using var fs = File.OpenRead(zipPath);
-        Require(fs.Length <= 1_100_000_000, "升级包超过容量限制。");
+        Require(fs.Length <= MaxPackageBytes, "升级包超过容量限制。");
         using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
         var receipt = new Receipt(Small(zip,"manifest.json",1_000_000), Small(zip,"manifest.sig",1024));
         var m = Verify(receipt);
@@ -117,7 +118,19 @@ internal static class Package
         {
             var entry = zip.GetEntry("files/" + file.Path);
             Require(file.Included ? entry?.Length == file.Size : entry == null, "包与清单不符，" + file.Path);
-            if (stage == null) continue;
+            if (stage == null)
+            {
+                if (verifyContents && file.Included)
+                {
+                    using var input = entry!.Open();
+                    using var digest = SHA256.Create();
+                    using var sink = new CryptoStream(Stream.Null, digest, CryptoStreamMode.Write);
+                    CopyExactly(input, sink, file.Size);
+                    sink.FlushFinalBlock();
+                    Require(Convert.ToHexString(digest.Hash!) == file.Sha256, "文件校验失败，" + file.Path);
+                }
+                continue;
+            }
             var target = Path.Combine(stage, file.Path);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if (!file.Included) File.Copy(Path.Combine(current!, file.Path),target);

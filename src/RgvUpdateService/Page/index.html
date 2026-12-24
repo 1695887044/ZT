@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>系统升级 · RGV Platform</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/update.css"><script src="/update.js" defer></script></head>
+<body><header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 19h18M8 18c0-5 3-9 8-9s8 4 8 9M11 23h1m8 0h1"/></svg>RGV Platform</div>
+<div class="account"><span class="light" id="signal"></span><span id="user">正在核对管理员身份</span></div></div></header>
+<main class="wrap"><div class="heading"><div><h1>系统升级</h1><p id="machine">正在连接升级服务…</p></div><a id="platform" hidden class="quiet" rel="noreferrer">返回监控平台 ↗</a></div>
+<noscript>请启用 JavaScript 后再进行升级。</noscript>
+<div id="network" role="status" class="notice warn" hidden></div><div id="failure" class="notice danger" role="alert" hidden></div>
+<section class="facts" aria-label="运行概况"><div><span>平台发行版本</span><strong id="version">—</strong></div><div><span>采集程序版本</span><strong id="core">—</strong></div><div><span>采集运行模式</span><strong id="mode">—</strong></div><div><span>最近一次操作</span><strong id="recent">—</strong></div></section>
+<div class="grid"><section class="panel"><div class="hrow"><h2 id="opTitle">导入升级包</h2><span class="tag" id="tag">离线签名包</span></div>
+<p id="help">选择开发方签发的 .rgvupdate 文件。预检期间采集保持运行。</p>
+<div id="actions" hidden>
+<input type="file" hidden accept=".rgvupdate" id="picker" aria-label="选择升级包">
+<button id="drop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><b>选择升级包</b><span>也可以拖放单个文件到这里</span></button>
+<div class="controls"><button id="rollback" class="quiet">回退上一版</button><button id="start" class="primary" hidden>启动采集服务</button></div>
+</div>
+<div class="notice warn" id="pending" hidden>发现上次切换的中断标志。请核对备份后再恢复，恢复操作会保留当前数据库。<div class="controls"><button id="recover" class="primary">预检中断恢复</button></div></div>
+<div id="busyBox" hidden><div class="hrow"><b id="phase" aria-live="polite"></b><span id="amount"></span></div><progress id="progress" max="100"></progress><p id="detail"></p><button id="abort" class="quiet" hidden>取消上传</button></div>
+<div id="review" hidden><div class="summary"><strong id="versions"></strong><span id="kind"></span></div>
+<dl><dt>预检结果</dt><dd id="verified"></dd><dt>预计备份</dt><dd id="space"></dd><dt>确认截止</dt><dd id="expiry"></dd></dl>
+<div id="notes"></div><div class="notice" id="impact"></div><label id="consent"><input type="checkbox" id="confirm"><span id="terms"></span></label>
+<div class="controls"><button id="apply" class="primary" disabled>确认升级</button><button id="cancel" class="quiet">取消预检</button></div></div>
+<div id="result" role="status" hidden class="notice"></div><button id="stay" hidden class="quiet">留在升级中心</button>
+</section>
+<aside class="panel"><h2>升级前请确认</h2><ol><li><b>核对目标电脑</b><p>确认上方主机、版本和采集状态。先保存各浏览器中未提交的方案与草稿。</p></li><li><b>安排维护时间</b><p>网页包可以保持采集。完整包和增量包需要暂时停机，期间可能丢失报文。</p></li><li><b>核查恢复结果</b><p>服务正常运行时会检查程序版本、网页、项目库和 TCP 监听。回退保留当前业务数据。</p></li></ol>
+<details><summary>发行签名公钥指纹</summary><code id="signer"></code></details></aside></div>
+<section class="panel records"><div class="hrow"><h2>升级记录</h2><span>最近 30 次远程操作</span></div><div id="history"><p>正在读取记录…</p></div></section>
+<footer>RGV Platform · 独立升级服务　<span>保留本页地址，主程序停机时仍可访问。</span></footer></main></body></html>

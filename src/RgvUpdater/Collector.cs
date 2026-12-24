@@ -20,6 +20,16 @@ internal sealed class Collector : IDisposable
     internal bool Running { get; private set; }
     internal string Mode => service != null ? "Windows 服务" : Running ? "免安装" : "已停机";
     internal string? OtherRaw { get; }
+    internal string ServiceName => serviceName;
+    internal bool RegisteredHere => sameService;
+    internal bool PortableInSession
+    {
+        get
+        {
+            using var self = Process.GetCurrentProcess();
+            return process is { HasExited: false } && process.SessionId == self.SessionId;
+        }
+    }
     internal static bool Same(string a,string b) => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),StringComparison.OrdinalIgnoreCase);
     private record Listener(int Port, string? ListenAddress, bool AllowLan);
@@ -97,6 +107,15 @@ internal sealed class Collector : IDisposable
         }
         else Require(!Running || process != null || launching,"旧版免安装程序需先按 Ctrl+C 正常停止，再重新打开升级工具。");
         EnsureStopped();
+    }
+    // 仅用于管理员明确确认后启动本目录已注册、已停机的 Windows 服务。
+    internal void StartRegistered()
+    {
+        Require(!Running && sameService, "仅可启动已停止且注册路径一致的采集服务。");
+        service = new ServiceController(serviceName);
+        Require(service.Status == ServiceControllerStatus.Stopped, "服务状态已变化，请重新确认。");
+        Running = true;
+        Start();
     }
     private bool launching;
     internal void Start()

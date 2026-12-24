@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RgvPluginPublicKey Condition="'$(RgvPluginPublicKey)' == ''">$(MSBuildProjectDirectory)/../../deploy/payload-signer.pub</RgvPluginPublicKey>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 与桌面升级器使用相同的验签、事务、备份和恢复实现，服务不执行上传的命令或脚本。 -->
+    <Compile Include="../RgvUpdater/Package.cs;../RgvUpdater/Collector.cs;../RgvUpdater/Migration.cs;../RgvUpdater/Update.cs" Link="Engine/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(RgvPluginPublicKey)" LogicalName="release.signer" />
+    <EmbeddedResource Include="Page/index.html;Page/update.css;Page/update.js" LogicalName="page.%(Filename)%(Extension)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="9.0.0" />
+  </ItemGroup>
+</Project>
