@@ -53,7 +53,7 @@ try {
   if ($package.Entries.Count -ne $signed.Count+2 -or !$signed['RgvCollector.exe'] -or !$signed['wwwroot/index.html'] -or !($signed.Keys -like 'wwwroot/assets/UpgradeView-*.js')) { throw 'Invalid package contents' }
   Write-Output "PASS RSA-PSS manifest $version and $($signed.Count) signed program assets, no center or customer files in patch"
 } finally { $package.Dispose(); $pub.Dispose() }
-$required=@('RgvUpdater.exe','release.rgv','start.bat','offline-service.ps1','offline-readme.txt','config/service.json','config/plc.json','update-center/RgvUpdateService.exe','update-center/update-center.ps1','update-center/远程升级中心.md')
+$required=@('RgvUpdater.exe','release.rgv','start.bat','offline-service.ps1','offline-readme.txt','一键部署远程升级.cmd','一键部署远程升级.ps1','config/service.json','config/plc.json','update-center/RgvUpdateService.exe','update-center/update-center.ps1','update-center/generate-client-cert.cmd','update-center/generate-client-cert.ps1','update-center/远程升级中心.md')
 $expectedNames=@($signed.Keys)+$required
 $zip=[IO.Compression.ZipFile]::OpenRead("$dir.zip")
 try {
@@ -72,8 +72,8 @@ foreach ($file in @('RgvCollector.exe','update-center/RgvUpdateService.exe')) {
 if ((Get-FileHash -LiteralPath "$dir/RgvUpdater.exe").Hash -ne (Get-FileHash -LiteralPath "$dir-updater.exe").Hash) { throw 'Installer mismatch' }
 $cfg=Get-Content -Raw -LiteralPath "$dir/config/service.json" | ConvertFrom-Json
 $plc=Get-Content -Raw -LiteralPath "$dir/config/plc.json" | ConvertFrom-Json
-if ($cfg.web.allowLan -or $cfg.web.listenAddress -ne '127.0.0.1' -or $cfg.tcp.listenAddress -ne '127.0.0.1' -or $plc.enabled -ne $false -or $plc.sources.Count) { throw 'Review default connections' }
-Write-Output 'PASS both EXE versions, updater copy, loopback defaults and disabled PLC'
+if ($cfg.web.allowLan -or $cfg.web.listenAddress -ne '127.0.0.1' -or $cfg.tcp.listenAddress -ne '0.0.0.0' -or $plc.enabled -ne $false -or $plc.sources.Count) { throw 'Review default connections' }
+Write-Output 'PASS both EXE versions, updater copy, local-only Web, all-interface TCP and disabled PLC'
 if ($Baseline) {
   $prior=(Resolve-Path -LiteralPath $Baseline).Path
   & "$dir-updater.exe" preview $prior "$dir.rgvupdate"
