@@ -3,7 +3,7 @@
     <label>数据源
       <select aria-label="数据源" :value="binding ? 'plc' : 'simulation'" @change="switchSource($event.target.value)">
         <option value="simulation">仿真字段</option>
-        <option value="plc" :disabled="!board">PLC 变量</option>
+        <option value="plc">PLC 变量</option>
       </select>
     </label>
     <template v-if="!binding">
@@ -52,7 +52,6 @@
       <p v-if="!link">此牌尚未绑定，显示「—」。</p>
       <button v-else class="unbind" type="button" @click="setBinding(board, item.id, null)">清除此牌绑定</button>
     </template>
-    <p v-if="!board">先添加信息牌，再绑定设备变量。</p>
   </section>
 </template>
 <script setup>
@@ -67,15 +66,14 @@ import { SOURCES } from './signModel.js'
 import { useSignPlc } from './signPlc.js'
 import { assignPoint, bindingOf, setBinding, pointFormat } from './signBindings.js'
 
-const props = defineProps({ fields:Object, item: { type: Object, required: true }, board: Object, doc: Object, catalog: Object })
+const props = defineProps({ fields:Object, item: { type: Object, required: true }, board: { type:Object, required:true }, doc: Object, catalog: Object })
 const options = computed(()=>({...SOURCES,...props.fields}))
 const link = computed(() => bindingOf(props.board, props.item))
 const binding = computed(() => link.value ? link.value.plc : props.item.slot && props.board ? { deviceId: '', variable: '' } : null)
 const source = computed({
   get: () => link.value?.source ?? props.item.source,
   set: value => {
-    if (props.board) setBinding(props.board, props.item.id, { source: value })
-    else props.item.source = value
+    setBinding(props.board, props.item.id, { source: value })
   }
 })
 const { sources, loading, failure, load } = props.catalog

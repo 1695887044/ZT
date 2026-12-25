@@ -47,8 +47,8 @@ import ProjectDialog from './ProjectDialog.vue'
 import { current, dirty, saving, listProjects, selectedProject, snapshot, speed, saveDocument, downloadDesign } from './editorSession.js'
 import { maxDelay } from '../motion/registry.js'
 import { createWebVisuExport } from '../codesys/exportModel.js'
-import { makeWebVisuZip } from '../codesys/package.js'
-import viewerRuntimeUrl from '../../.build-tmp/webvisu/ViewerRuntime.js?url'
+import { downloadWebVisu } from '../codesys/download.js'
+import { collectOfflinePlugins } from '../codesys/offlinePlugins.js'
 const props = defineProps({
   hideSpeed: Boolean,
   delayLine: String,
@@ -94,18 +94,11 @@ async function exportWebVisu() {
   error.value = ''
   try {
     const name = [current.value?.projectName, current.value?.name].filter(Boolean).join('_') || 'RGV WebVisu'
-    const model = createWebVisuExport({ name, document: snapshot() })
-    const response = await fetch(viewerRuntimeUrl, { cache: 'no-store' })
-    if (!response.ok) throw new Error('WebVisu 3D 运行时文件不可用，请先构建平台前端。')
-    const bytes = makeWebVisuZip(model, await response.text())
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = (name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100) || 'RGV') + '_WebVisu.zip'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const source = snapshot()
+    const plugins = await collectOfflinePlugins(source)
+    const model = createWebVisuExport({name, document:source, plugins})
+    await downloadWebVisu(model,plugins)
+    if (model.warnings.length) error.value=model.warnings.join(' ')
   } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 async function chooseTarget() {

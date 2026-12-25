@@ -16,6 +16,7 @@
       </div>
       <div class="single-actions">
         <button class="btn small ghost" type="button" data-payload-plugins @click="editingPayload = 0">负载插件</button>
+        <button class="btn small ghost" type="button" :disabled="exporting" data-export-gear @click="exportGear">{{ exporting ? '正在打包…' : '导出 PLC Web 前端' }}</button>
         <button class="btn small ghost" type="button" data-single-action="reset" @click="resetSimulation">复位</button>
         <button class="btn small" :class="paused ? 'primary' : 'ghost'" type="button" data-single-action="pause" :aria-pressed="paused" @click="togglePause">{{ paused ? '继续' : '暂停' }}</button>
         <button class="btn small" :class="currentView === 'global' ? 'primary' : 'ghost'" type="button" data-single-action="global" :aria-pressed="currentView === 'global'" @click="fitView('global')">全景</button>
@@ -164,7 +165,11 @@ import SceneSigns from '../components/signs/SceneSigns.vue'
 import { mountedTargets } from '../components/signs/signRegistry.js'
 import { payloadSign, mechanismNode, trackValues } from '../components/signs/modelSigns.js'
 import { signTargets } from '../components/signs/signModel.js'
-import { equipment } from '../twin/editorSession.js'
+import { equipment, motion } from '../twin/editorSession.js'
+import { createGearLineExport, gearLineMap } from '../codesys/exportModel.js'
+import { collectOfflinePlugins } from '../codesys/offlinePlugins.js'
+import { readScene } from '../components/signs/sceneStorage.js'
+import { downloadWebVisu } from '../codesys/download.js'
 import { usePayloads } from '../components/payloads/usePayloads.js'
 import PayloadDialog from '../components/payloads/PayloadDialog.vue'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -202,6 +207,22 @@ const sceneFailed = ref(false)
 const paused = ref(false)
 const metricsOpen = ref(false)
 const notice = ref('')
+const exporting=ref(false)
+async function exportGear() {
+  exporting.value=true
+  try {
+    if (storageError.value) throw Error(storageError.value)
+    const selected=Object.fromEntries(markCars.map((car,i)=>[car.id,payloadChoice.value[i]]))
+    const signs=readScene('single','signs',signDevices.value).doc
+    const bodyMarks=readScene('single','marks',markCars).doc
+    const source={map:gearLineMap(),payloads:{selected},equipment:equipment.value}
+    const offline=await collectOfflinePlugins(source)
+    const model=createGearLineExport({selected,signs,bodyMarks,equipment:source.equipment,motion:motion.value,plugins:offline})
+    await downloadWebVisu(model,offline)
+    notice.value=model.warnings.join(' ') || '已导出 11 车、两端切轨、10 个工位及当前负载与信息牌。'
+  } catch (e) { notice.value=e.message }
+  finally { exporting.value=false }
+}
 const sim = shallowRef(createSingleModeSimulation({ route, instances, layout }))
 const metrics = ref(computeSingleModeMetrics(sim.value))
 const vehicleSamples = ref(sampleSingleModeVehicles(sim.value))

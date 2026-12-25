@@ -218,7 +218,7 @@ import { keepTargets } from '../components/signs/signModel.js'
 import { equipmentTargets, itemSigns, importItemSigns } from '../equipment/signs.js'
 import DesignBar from '../twin/DesignBar.vue'
 import { equipment, motion } from '../twin/editorSession.js'
-import { propertySigns } from '../twin/propertyModels.js'
+import { propertySigns, equipmentPropertyTargets, propertyDraft, propertyTemplate, applyTemplate, withPropertyDraft } from '../twin/propertyModels.js'
 import { editMap } from '../components/map-editor/mapDocumentStore.js'
 import { downloadText } from '../api.js'
 import EquipmentTree from '../equipment/EquipmentTree.vue'
@@ -338,7 +338,13 @@ function add(kind, override, imported) {
   const row=override || newItem(kind,next.items.filter(r=>r.kind===kind).length+1)
   next.items.push(row)
   if (imported?.signs) importItemSigns(next,imported.item,row,imported.signs)
-  commit(next,row.model.id,true,-1)
+  let updated
+  if (imported?.properties) {
+    const [owner]=equipmentPropertyTargets(equipmentTargets([row]))
+    const draft=applyTemplate(propertyDraft(motion.value,owner),owner,imported.properties)
+    updated=withPropertyDraft(motion.value,owner,draft)
+  }
+  if (commit(next,row.model.id,true,-1) && updated) motion.value=updated
 }
 function liftExample() {
   const r=newItem('load',demo.value?1:loads.value.length+1)
@@ -514,7 +520,11 @@ function operate(action) {
 function saveItem() {
   const copy=clone(item.value)
   if (copy.kind==='material') copy.slot=''
-  downloadText(copy.model.name+'.equipment.json',JSON.stringify({format:'rgv-equipment/1',item:copy,signs:itemSigns(copy,data.value.signs)}))
+  const [owner]=equipmentPropertyTargets(equipmentTargets([copy]))
+  const draft=propertyDraft(demo.value ? null : motion.value,owner)
+  const properties=draft.model.length || draft.instance.length || draft.name
+    ? propertyTemplate(draft,owner,draft.name || copy.model.name.slice(0,60)) : undefined
+  downloadText(copy.model.name+'.equipment.json',JSON.stringify({format:'rgv-equipment/1',item:copy,properties,signs:itemSigns(copy,data.value.signs)}))
 }
 async function importFile(event,isStep) {
   const file=event.target.files[0]

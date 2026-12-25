@@ -26,9 +26,16 @@ const el=s=>page.locator(s), click=s=>el(s).first().click(),btn=name=>page.getBy
 const goto=async path=>{await page.goto(server.resolvedUrls.local[0]+'#/'+path);await page.waitForTimeout(450)}
 const shot=name=>page.screenshot({path:dir+'/'+name+'.png'})
 const design=async (scope='plan', key)=>{
-  if (!page.url().endsWith('#/signs')) await goto('signs')
+  await goto('signs')
   await el('[data-design-scope]').selectOption(scope)
-  await click(key ? '[data-design-signs="'+key+'"]' : '[data-design-signs]:visible')
+  await el('[data-new-sign-template]').waitFor()
+  if (await el('[data-model-template]').count()) {
+    await click('[data-model-template]')
+    await click('[data-sign-apply]')
+    await el('dialog.sd').waitFor({state:'hidden'})
+  }
+  await goto('vehicles?display='+encodeURIComponent(key || '')+'&scope='+encodeURIComponent(scope))
+  await click('[data-design-signs]:visible')
   await el('[data-sign-target]').waitFor()
 }
 const part=async id=>{

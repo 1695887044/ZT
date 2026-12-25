@@ -190,6 +190,11 @@ import * as THREE from 'three'
 import MapEditor2D from '../components/map-editor/MapEditor2D.vue'
 import { deviceTargets } from '../twin/planSignSession.js'
 import { equipmentPropertyTargets, propertySigns } from '../twin/propertyModels.js'
+import { visualFor } from '../twin/modelVisual.js'
+import { propertyFields as visualFields } from '../twin/propertyModels.js'
+import { payloadParts as payloadModelIds } from '../motion/registry.js'
+import { trackPart as visualTrackPart } from '../components/signs/signRegistry.js'
+import { applyModelVisual } from '../components/track-models/sceneVisuals.js'
 import { drawingPreview } from '../twin/editorSession.js'
 import DesignBar from '../twin/DesignBar.vue'
 import PlanConfig from '../twin/PlanConfig.vue'
@@ -596,9 +601,20 @@ function buildModuleMeta(instance) {
   }
 }
 
+function visualOptions(id, partId) {
+  if (isDemoSurface.value) return
+  return visualFor(motion.value,id,partId)
+}
+function startVisual(runtime,id,partId) {
+  if (!runtime?.visual) return
+  runtime.visual.source=id
+  if (!motionSource.value) runtime.visual.update(Object.fromEntries(visualFields(motion.value,id,partId).map(f=>[f.key,f.initial])))
+}
 function addRuntime(instance, joints = []) {
   if (!getModule(instance.moduleId, instance.plateId)) return
-  const runtime = createSceneTrack(instance, { materials: shared, joints })
+  const id='module:'+instance.id, partId=visualTrackPart(instance)
+  const runtime = createSceneTrack(instance, { materials: shared, joints, visual:visualOptions(id,partId) })
+  startVisual(runtime,id,partId)
   scene.add(runtime.group)
   registerPickable(runtime.group, buildModuleMeta(instance))
   moduleRuntimes.set(instance.id, runtime)
@@ -1320,6 +1336,11 @@ function mountCarPayload(index) {
   if (mode.value !== 'run' || !car || car.vehicleId !== plugins.vehicleIds[index]) return
   const type = payloadChoice.value[index] || 'none'
   const payload = getPayloadDef(type) ? createPayload(type, {}) : plugins.create(index)
+  if (payload) {
+    const id='payload:'+car.vehicleId, partId=payloadModelIds[type] || 'plugin:'+type
+    applyModelVisual(payload,visualOptions(id,partId))
+    startVisual(payload,id,partId)
+  }
   car.veh.mountPayload(payload)
   car.payload = payload
   if (!payload) return
@@ -1435,7 +1456,8 @@ function buildCarsCustom() {
       const index = cars.length
       const screenText = vehicleId.slice(-2)
       const options = { cargo: partId === 'rgv-dual', anisotropy: renderer.capabilities.getMaxAnisotropy(), screenText }
-      const veh = createSceneVehicle(partId, options)
+      const veh = createSceneVehicle(partId, { ...options, visual:visualOptions('vehicle:'+vehicleId,partId) })
+      startVisual(veh,'vehicle:'+vehicleId,partId)
       const car = {
         index, vehicleId, partId, kind: 'custom', line, items, route, veh,
         radius: route.rack ? null : Math.max(0.02, veh.axleY - runwayY(RAIL_PROFILE)),
@@ -1989,6 +2011,10 @@ function animate() {
   if (motionSource.value) {
     const rows=motionEngine.frame()
     readings=frameReadings(rows)
+    for (const rt of moduleRuntimes.values()) if (rt.visual) rt.visual.update(readings.get(rt.visual.source))
+    for (const car of cars) for (const rt of [car.veh,car.payload]) {
+      if (rt?.visual) rt.visual.update(readings.get(rt.visual.source))
+    }
     applyFeedbackFrame({ rows, cars, runtimes:moduleRuntimes, dt,
       epoch:motionEngine.epoch.value, placeCustomCar, placeCar, manual:motionSource.value === 'manual' })
   }

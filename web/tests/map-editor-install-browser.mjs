@@ -67,8 +67,9 @@ try {
   const stage = '.install canvas'
   await waitFor(()=>count('.me-svg'),'map editor',15000)
   await wait(650)
-  if (cad || cadBlocks) listeners.set('Page.javascriptDialogOpening', [e=>{
-    if (e.type==='beforeunload') void send('Page.handleJavaScriptDialog',{accept:true})
+  listeners.set('Page.javascriptDialogOpening', [e=>{
+    const replacing = e.type === 'confirm' && e.message.includes('会替换当前地图、线路和信息牌')
+    if (replacing || ((cad || cadBlocks) && e.type==='beforeunload')) void send('Page.handleJavaScriptDialog',{accept:true})
   }])
   if (cadBlocks) {
     const { testBlocks } = await import('./map-blocks-checks.mjs')

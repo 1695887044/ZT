@@ -33,7 +33,7 @@ import { placeSign } from './signPlacement.js'
 import { resolveLayout } from './signBindings.js'
 import { LEVELS, alarmLevel, alarmRank, shouldPopup } from './signRules.js'
 import { useSignPlc } from './signPlc.js'
-const props = defineProps({ dock: Object, autoPick:Boolean, mm:{type:Number,default:MM}, doc: Object, targets: Array, resolve: Function, readAt: Function, active: { type: Boolean, default: true } })
+const props = defineProps({ stage: Object, dock: Object, autoPick:Boolean, mm:{type:Number,default:MM}, doc: Object, targets: Array, resolve: Function, readAt: Function, active: { type: Boolean, default: true } })
 const layer = ref(null), visible = shallowRef([]), docked = shallowRef([])
 const deadlines = new Map(), dismissed = new Map(), point = new Vector3()
 let previous = new Map()
@@ -98,7 +98,7 @@ function up(e) {
   start=null
 }
 onMounted(()=>{
-  stage=layer.value.parentElement
+  stage=props.stage || layer.value.parentElement
   stage.addEventListener('pointermove',move)
   stage.addEventListener('pointerleave',leave)
   if (props.autoPick) { stage.addEventListener('pointerdown',down,true); stage.addEventListener('pointerup',up,true) }

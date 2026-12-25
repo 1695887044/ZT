@@ -25,15 +25,18 @@
         <div class="me-card-title">自动闭合</div>
         <span class="me-chip">端口配对</span>
       </div>
-      <p class="me-hint">
+      <p v-if="!lineItems.length" class="me-hint">点画布放第一段轨道。闭合需要两段可连接的轨道。</p>
+      <p v-else-if="!canClosePorts" class="me-hint">{{ closureHint }}</p>
+      <p v-else class="me-hint">
         系统按两个空闲端口的真实间距适配直轨长度；直轨自由端略超长时自动缩短并保留已连端。
       </p>
       <div class="me-actions">
-        <button class="btn small primary" type="button" @click="closeReadyGap">一键闭合</button>
+        <button class="btn small primary" type="button" :disabled="!canClosePorts" @click="closeReadyGap">一键闭合</button>
         <button
           class="btn small"
           :class="autoPickMode ? 'primary' : 'ghost'"
           type="button"
+          :disabled="!canClosePorts && !autoPickMode"
           :aria-pressed="autoPickMode"
           @click="toggleAutoPick"
         >{{ autoPickMode ? '取消选端口' : '点选两个端口' }}</button>
@@ -57,7 +60,7 @@
 
     <section class="me-card me-library-card">
       <div class="me-card-head">
-        <div class="me-card-title">模块库</div>
+        <div class="me-card-title">模块库 · 下一段</div>
         <span class="me-chip">{{ rack ? '1 件可用' : (MODULE_LIBRARY.length + 1) + ' 件工具' }}</span>
       </div>
       <div v-if="rack" class="me-hint" data-rack-policy>旋转切轨 A、B 仅适配摩擦板。其余灰色机构尚待确认。</div>
@@ -150,15 +153,16 @@
         <div class="me-card-title">线路状态</div>
         <span
           class="me-chip"
-          :class="{ ok: !!assembled && (rack || ordinaryFreePortCount === 0) && routedModuleCount >= lineItems.length }"
-        >{{ rack ? (assembled ? '可往返' : '待接通') : !assembled ? '待闭合' : freePortCount || routedModuleCount < lineItems.length ? '可运行局部环' : '已完整闭合' }}</span>
+          :class="{ ok: !!assembled && !trialWarning && (rack || ordinaryFreePortCount === 0) && routedModuleCount >= lineItems.length }"
+        >{{ lineStatus }}</span>
       </div>
       <div class="me-kv"><span>模块数</span><b>{{ lineItems.length }} 件</b></div>
       <div class="me-kv"><span>空闲端口</span><b>{{ freePortCount }} 个</b></div>
       <div v-if="!rack" class="me-kv"><span>闭环</span><b>{{ loopStatus }}</b></div>
-      <div v-if="rack" class="me-hint">{{ assembled ? '销齿车沿直轨往返，车头保持朝向。' : '同向连接水平直轨，总长须大于车长 230.4 mm。' }}</div>
+      <p v-if="trialWarning" class="me-notice error" data-line-warning>{{ trialWarning }}</p>
+      <div v-if="rack" class="me-hint">{{ assembled ? '直轨已接通，销齿车保持车头朝向。' : '同向连接水平直轨，总长须大于车长 230.4 mm。' }}</div>
       <div v-else class="me-hint">
-        {{ assembled ? `本线 ${lineVehicles(activeLine).length} 辆车，路线 ${Math.round(assembled.length)} mm，途经 ${routedModuleCount}/${lineItems.length} 件${loopCoverageNote}` : '当前拼装没有可运行的闭合路线：存在空闲端口或死端。' }}
+        {{ assembled ? `本线 ${lineVehicles(activeLine).length} 辆车，路线 ${Math.round(assembled.length)} mm，途经 ${routedModuleCount}/${lineItems.length} 件${loopCoverageNote}` : !lineItems.length ? '点画布放第一件轨道。' : '当前拼装没有可运行的闭合路线：存在空闲端口或死端。' }}
       </div>
     </section>
     </template>
@@ -166,6 +170,7 @@
     <section class="me-card">
       <div class="me-card-title">地图文件</div>
       <div class="me-actions">
+        <button class="btn small" type="button" data-backup-design @click="backupDesign">导出完整草稿</button>
         <button class="btn small primary" @click="toggleIo">导入 / 导出</button>
         <button class="btn small" data-new-blank-map @click="createBlankMap">新建空白地图</button>
         <button class="btn small" @click="restoreDefault">加载示例闭环</button>
@@ -178,7 +183,7 @@
         <div class="me-card-title">本地存档</div>
         <span class="me-chip">{{ savedMaps.length }} 份</span>
       </div>
-      <p class="me-hint">仅在你点击「保存当前」时写入此浏览器；恢复会替换当前编辑图，可用 Ctrl+Z 撤销。旧版地图标识原样兼容。</p>
+      <p class="me-hint">本机仅保存地图、线路和信息牌。恢复会替换地图，清空负载、运行绑定和实例属性。完整配置请用顶部「存为方案」或导出草稿。</p>
       <div class="me-save-row">
         <input
           v-model="saveNameInput"
@@ -189,7 +194,7 @@
           data-save-name-input
           @keydown.enter.prevent="saveCurrentMap($event)"
         />
-        <button class="btn small primary" type="button" data-save-current @click="saveCurrentMap($event)">保存当前</button>
+        <button class="btn small primary" type="button" data-save-current @click="saveCurrentMap($event)">存地图到本机</button>
       </div>
       <div v-if="savedMapsError" class="me-notice error me-save-message">{{ savedMapsError }}</div>
       <div
@@ -262,12 +267,13 @@
         <div class="me-card-title">JSON 地图</div>
         <span class="me-chip">version 2 · mm</span>
       </div>
-      <textarea v-model="ioText" spellcheck="false" aria-label="地图 JSON"></textarea>
+      <p class="me-hint">{{ ioChanged ? '待导入文本已修改，下载当前地图不会包含这里的修改。' : '编辑下方文本后，点击导入才会替换地图。' }}</p>
+      <textarea ref="ioInput" v-model="ioText" spellcheck="false" aria-label="地图 JSON"></textarea>
       <div v-if="ioError" class="me-notice error">{{ ioError }}</div>
       <div class="me-actions">
         <button class="btn small" type="button" @click="loadCurrentIntoText">读取当前</button>
-        <button class="btn small ghost" type="button" @click="copyMap">复制</button>
-        <button class="btn small ghost" type="button" @click="downloadMap">下载</button>
+        <button class="btn small ghost" type="button" @click="copyMap">复制输入内容</button>
+        <button class="btn small ghost" type="button" @click="downloadMap">下载当前地图</button>
         <button class="btn small primary" type="button" @click="importMap($event)">导入</button>
       </div>
     </section>
@@ -279,83 +285,16 @@
     </section>
   </aside>
   <aside v-show="panel==='properties'" ref="panelRef" class="me-properties-panel" aria-label="轨道属性" data-editor-properties>
-<section v-if="selectedModule && selectedDef" class="me-card me-properties-card" data-editor-section="properties">
+    <section v-if="selectedModule && selectedDef" class="me-card me-properties-card" data-editor-section="properties">
       <div class="me-card-head">
-        <div class="me-card-title">选中 · {{ selectedModule.name }}</div>
+        <div class="me-card-title">正在修改 {{ selectedModule.id }} · {{ selectedModule.name }}</div>
         <span v-if="selectedFormLabel" class="me-chip accent">{{ selectedFormLabel }}</span>
       </div>
-      <TrackVariantPicker v-if="selectedSymbol && canChangeSymbol" scope="selection" :family="selectedSymbol.family"
-        :current="selectedSymbol.variant.key" @choose="changeSelectedVariant" />
-      <button type="button" class="btn primary me-install" data-open-install @click="openInstallation()">
-        3D 安装附件<span v-if="attachmentCount">已装 {{ attachmentCount }} 件</span>
-      </button>
-      <SignReference :target="{ key:'module:'+selectedModule.id, id:selectedModule.id }" />
-      <div class="me-kv"><span>实例编号</span><code>{{ selectedModule.id }}</code></div>
-      <div class="me-kv"><span>模块类型</span><b>{{ selectedSymbol?.family.uiKind || selectedDef.name }}</b></div>
-      <div class="me-kv"><span>模块标识</span><code>{{ selectedDef.id }}</code></div>
       <label class="me-field">
         <span>模块名称</span>
         <input :value="selectedModule.name || selectedDef.name" type="text" maxlength="60" @change="onNameChange" />
       </label>
       <div class="me-kv"><span>端口状态</span><b>{{ selectedPortSummary }}</b></div>
-      <p class="me-hint">修改坐标或旋转时，相连模块整体随动，原有端口连接保持。</p>
-      <label class="me-field">
-        <span>世界 X</span>
-        <input :value="displayMm(selectedModule.x)" type="number" step="1" @change="onGeometryChange('x', $event)" />
-        <em>mm</em>
-      </label>
-      <label class="me-field">
-        <span>世界 Z</span>
-        <input :value="displayMm(selectedModule.z)" type="number" step="1" @change="onGeometryChange('z', $event)" />
-        <em>mm</em>
-      </label>
-      <label class="me-field">
-        <span>旋转</span>
-        <input :value="selectedDegrees" type="number" step="90" min="0" max="359" @change="onGeometryChange('rot', $event)" />
-        <em>°</em>
-      </label>
-      <div class="me-compose-card">
-        <div class="me-kv"><span>继续拼接</span><b>选择下一件，再点击空闲端口</b></div>
-        <template v-if="selectedDef.id === 'dual-transfer'">
-          <p class="me-hint">蓝色主轨和橙色副轨停在 1 号位。虚线是 2 号位，可从主轨任一端延伸直轨。</p>
-          <div class="me-actions">
-            <button v-for="entry in selectedPorts.filter(item => item.port.branch && !item.peer)" :key="entry.key"
-              class="btn small primary" type="button" :data-extend-branch="entry.key" @click="extendBranch(entry, $event)"
-            >{{ entry.portId === 'branch-in' ? '后端' : '前端' }}接支轨</button>
-          </div>
-        </template>
-        <p v-else-if="rack" class="me-hint">可从任一端继续铺设销齿直轨，接入时自动保持销排同向。</p>
-        <p v-else class="me-hint">可在直轨末端继续接切轨或弯轨；悬停端口会先显示预览。</p>
-        <div class="me-actions">
-          <button class="btn small ghost" type="button" :disabled="rack" @click="activateLibrary('end-transfer', $event)">端头切轨</button>
-          <button class="btn small ghost" type="button" :disabled="rack" @click="activateLibrary('curve', $event)">弯轨</button>
-          <button class="btn small ghost" type="button" @click="activateLibrary('straight', $event)">直轨</button>
-        </div>
-        <div class="me-port-list">
-          <div v-for="entry in selectedPorts" :key="entry.key" class="me-port-row">
-            <span><b>{{ entry.port.label || entry.portId }}</b><small>{{ entry.peer ? `已接 ${entry.peer}` : entry.port.tap ? '空闲 T 口' : '空闲端口' }}</small></span>
-            <button v-if="!entry.peer && !entry.port.tap" class="btn small" type="button" :data-append-port="entry.key" @click="handlePortActivate(entry)">接入{{ activeLibraryEntry.uiKind }}</button>
-          </div>
-        </div>
-      </div>
-      <div v-if="selectedDef.id === 'straight' && selectedTapInfo.total" class="me-tap-manage">
-        <div class="me-kv">
-          <span>T 接驳口</span>
-          <b>{{ selectedTapInfo.total }} 个 · {{ selectedTapInfo.empty }} 个空口</b>
-        </div>
-        <p class="me-hint">
-          空 T 口可用「T 形支线」工具继续连接；删除支线会保留接驳口。整段支线不用时，可只清理没有支线连接的 T 口。
-        </p>
-        <div class="me-actions">
-          <button
-            class="btn small ghost"
-            type="button"
-            data-clean-empty-taps
-            :disabled="!selectedTapInfo.empty"
-            @click="cleanSelectedEmptyTaps($event)"
-          >清理空 T（{{ selectedTapInfo.empty }}）</button>
-        </div>
-      </div>
       <label v-for="(spec, key) in selectedDef.params" :key="key" class="me-field">
         <span>{{ spec.label }}</span>
         <input
@@ -393,6 +332,76 @@
           <button class="btn small ghost" type="button" @click="pendingLengthEdit = null; showNotice('已取消改长，原连接保持。')">取消</button>
         </div>
       </div>
+      <TrackVariantPicker v-if="selectedSymbol && canChangeSymbol" scope="selection" :family="selectedSymbol.family"
+        :current="selectedSymbol.variant.key" @choose="changeSelectedVariant" />
+      <button type="button" class="btn primary me-install" data-open-install @click="openInstallation()">
+        3D 安装附件<span v-if="attachmentCount">已装 {{ attachmentCount }} 件</span>
+      </button>
+      <SignReference :target="{ key:'module:'+selectedModule.id, id:selectedModule.id }" />
+      <details class="me-ids">
+        <summary>模块标识</summary>
+        <div class="me-kv"><span>实例编号</span><code>{{ selectedModule.id }}</code></div>
+        <div class="me-kv"><span>模块类型</span><b>{{ selectedSymbol?.family.uiKind || selectedDef.name }}</b></div>
+        <div class="me-kv"><span>模块标识</span><code>{{ selectedDef.id }}</code></div>
+      </details>
+      <p class="me-hint">修改坐标或旋转时，相连模块整体随动，原有端口连接保持。</p>
+      <label class="me-field">
+        <span>世界 X</span>
+        <input :value="displayMm(selectedModule.x)" type="number" step="1" @change="onGeometryChange('x', $event)" />
+        <em>mm</em>
+      </label>
+      <label class="me-field">
+        <span>世界 Z</span>
+        <input :value="displayMm(selectedModule.z)" type="number" step="1" @change="onGeometryChange('z', $event)" />
+        <em>mm</em>
+      </label>
+      <label class="me-field">
+        <span>旋转</span>
+        <input :value="selectedDegrees" type="number" step="90" min="0" max="359" @change="onGeometryChange('rot', $event)" />
+        <em>°</em>
+      </label>
+      <details class="me-compose-card" :key="selectedModule.id" :open="selectedDef.id !== 'straight' || rack">
+        <summary>继续拼接 · {{ selectedPorts.filter(p => !p.peer).length }} 个空闲端口</summary>
+        <template v-if="selectedDef.id === 'dual-transfer'">
+          <p class="me-hint">蓝色主轨和橙色副轨停在 1 号位。虚线是 2 号位，可从主轨任一端延伸直轨。</p>
+          <div class="me-actions">
+            <button v-for="entry in selectedPorts.filter(item => item.port.branch && !item.peer)" :key="entry.key"
+              class="btn small primary" type="button" :data-extend-branch="entry.key" @click="extendBranch(entry, $event)"
+            >{{ entry.portId === 'branch-in' ? '后端' : '前端' }}接支轨</button>
+          </div>
+        </template>
+        <p v-else-if="rack" class="me-hint">可从任一端继续铺设销齿直轨，接入时自动保持销排同向。</p>
+        <p v-else class="me-hint">可在直轨末端继续接切轨或弯轨；悬停端口会先显示预览。</p>
+        <div class="me-actions">
+          <button class="btn small ghost" type="button" :disabled="rack" @click="activateLibrary('end-transfer', $event)">端头切轨</button>
+          <button class="btn small ghost" type="button" :disabled="rack" @click="activateLibrary('curve', $event)">弯轨</button>
+          <button class="btn small ghost" type="button" @click="activateLibrary('straight', $event)">直轨</button>
+        </div>
+        <div class="me-port-list">
+          <div v-for="entry in selectedPorts" :key="entry.key" class="me-port-row">
+            <span><b>{{ entry.port.label || entry.portId }}</b><small>{{ entry.peer ? `已接 ${entry.peer}` : entry.port.tap ? '空闲 T 口' : '空闲端口' }}</small></span>
+            <button v-if="!entry.peer && !entry.port.tap" class="btn small" type="button" :data-append-port="entry.key" @click="handlePortActivate(entry)">接入{{ activeLibraryEntry.uiKind }}</button>
+          </div>
+        </div>
+      </details>
+      <div v-if="selectedDef.id === 'straight' && selectedTapInfo.total" class="me-tap-manage">
+        <div class="me-kv">
+          <span>T 接驳口</span>
+          <b>{{ selectedTapInfo.total }} 个 · {{ selectedTapInfo.empty }} 个空口</b>
+        </div>
+        <p class="me-hint">
+          空 T 口可用「T 形支线」工具继续连接；删除支线会保留接驳口。整段支线不用时，可只清理没有支线连接的 T 口。
+        </p>
+        <div class="me-actions">
+          <button
+            class="btn small ghost"
+            type="button"
+            data-clean-empty-taps
+            :disabled="!selectedTapInfo.empty"
+            @click="cleanSelectedEmptyTaps($event)"
+          >清理空 T（{{ selectedTapInfo.empty }}）</button>
+        </div>
+      </div>
       <div v-if="selectedDef.kind === 'lift'" class="me-lift-card" data-lift-info>
         <div class="me-lift-card-head">
           <span>提升轨拼装</span>
@@ -415,6 +424,12 @@
       </div>
     </section>
 
+    <section v-else-if="multiSelected" class="me-card me-properties-card">
+      <div class="me-card-title">{{ selectionLabel }}</div>
+      <p class="me-hint">{{ selectedIds.join('、') }}</p>
+      <p class="me-hint">按住 Ctrl 或 Shift 点击轨段可增减选择。单击一段可编辑属性。</p>
+      <button class="btn small danger" type="button" @click="deleteSelected">删除选中轨段</button>
+    </section>
     <section v-else class="me-card me-properties-card" data-editor-section="properties-empty">
       <div class="me-card-title">轨道属性</div>
       <p class="me-hint">点击画布中的轨道后，在这里编辑名称、尺寸、坐标和旋转，并从空闲端口继续拼接。</p>
@@ -440,6 +455,7 @@
       @pointermove="onCanvasPointerMove"
       @pointerup="onCanvasPointerUp"
       @pointercancel="onCanvasPointerCancel"
+      @contextmenu="cancelCanvasAction"
       @pointerleave="clearTranslationInsertionHover"
     >
       <defs>
@@ -498,7 +514,7 @@
             v-for="layer in trackLayers"
             :key="layer.instance.id"
             class="me-track-group"
-            :class="{ selected: selectedId === layer.instance.id, reference: alignment?.ref?.id === layer.instance.id, 'insert-target': insertionPreview?.straightId === layer.instance.id && insertionPreview.status === 'ready' }"
+            :class="{ selected: selectedIds.includes(layer.instance.id), reference: alignment?.ref?.id === layer.instance.id, 'insert-target': insertionPreview?.straightId === layer.instance.id && insertionPreview.status === 'ready' }"
             :data-module-id="layer.instance.id"
             :style="{ '--rail-tone': layer.def?.tone || '#94a3b8' }"
             @pointerdown.stop="onModulePointerDown(layer.instance.id, $event)"
@@ -823,10 +839,12 @@
       <button type="button" class="me-pending-btn" title="在画布自由放置未吸附待放件" :class="{ active: !!pending }" :aria-pressed="!!pending" @click="togglePending($event)">＋ 待放件</button>
     </div>
 
-    <div class="me-canvas-status" :class="{ roomy: size.w >= 720 }"><span class="me-status-dot"></span><b>{{ freePortCount }}</b> 个空闲端口 · {{ rack ? (assembled ? '可往返' : '待接通') : loopStatus }}</div>
+    <div class="me-canvas-status" :class="{ roomy: size.w >= 720, blocked: trialWarning }">
+      <span class="me-status-dot"></span><b>{{ freePortCount }}</b> 个空闲端口 · {{ !lineItems.length || rack || trialWarning ? lineStatus : loopStatus }}
+    </div>
 
     <div
-      v-if="!wireState && !resizeState && !pending && !tapToolActive && (insertionPreview || autoPickMode || (activeDef && (activePreview || (!selectedModule && freePortCount))))"
+      v-if="!wireState && !resizeState && !pending && !tapToolActive && (insertionActive || autoPickMode || (activeDef && (activePreview || (!selectedModule && freePortCount))))"
       class="me-placement-tip"
       :class="{ active: insertionPreview?.status === 'ready' || (!!activePreview && !activePreview.error), error: insertionPreview?.status === 'rejected' || !!activePreview?.error, picking: autoPickMode }"
       role="status"
@@ -836,7 +854,7 @@
         <b>无法插入：</b>{{ insertionPreview.message }}
       </template>
       <template v-else-if="insertionPreview?.status === 'ready'">
-        {{ insertionPreview.message }}<span class="me-dot-sep">·</span>点击直轨确认插入<span class="me-dot-sep">·</span><kbd>Ctrl+Z</kbd> 撤销
+        {{ insertionPreview.message }}<span class="me-dot-sep">·</span>点按插入 · Esc 退出<span class="me-dot-sep">·</span><kbd>Ctrl+Z</kbd> 撤销
       </template>
       <template v-else-if="autoPickMode">
         自动闭合点选中：请依次点选两个空闲端口，Tab 保持原生导航
@@ -863,6 +881,7 @@
         <span class="me-dot-sep">·</span>
         <kbd>Esc</kbd> 退出
       </template>
+      <template v-else-if="insertionActive">平移切轨 · 点直轨中段插入，拖动平移画布，Esc 或右键退出</template>
       <template v-else>
         <b>{{ activeLibraryEntry.uiKind }}</b>
         <span class="me-dot-sep">·</span>
@@ -927,11 +946,11 @@
     >
       <b>待放件 · {{ pendingDefName }}</b>
       <span class="me-dot-sep">·</span>
-      移动鼠标定位
+      {{ !lineItems.length ? '点画布放第一件' : '点按画布定位' }}
       <span class="me-dot-sep">·</span>
       <kbd>R</kbd> 旋转 90°（当前 {{ pendingDegrees }}°）
       <span class="me-dot-sep">·</span>
-      点击画布落轨（未吸附，不参与配对）
+      拖动画布平移
       <template v-if="activeVariants.length"><span class="me-dot-sep">·</span><kbd>Tab</kbd> 切换 A/B</template>
       <span class="me-dot-sep">·</span>
       <kbd>Esc</kbd> 取消
@@ -993,6 +1012,12 @@
     <div class="readout" :class="{ error:noticeIsError }">
       <strong>{{ selectionLabel }}</strong>
       <span role="status" aria-live="polite">{{ notice || alignment?.message || (alignment?.ref ? alignmentHint : '拖动画布平移 · 滚轮缩放 · 选中轨道后可查看属性') }}</span>
+      <span v-if="trialWarning" class="trial-warning" data-trial-warning role="status">{{ activeLine.name }} · {{ trialWarning }}</span>
+    </div>
+    <button v-if="trialWarning" class="btn small" data-manage-line-cars @click="emit('navigate','vehicles')">管理本线小车</button>
+    <div v-if="multiSelected && !pending" class="edit-commands">
+      <button class="btn small" @click="clearMultiSelection">取消多选</button>
+      <button class="btn small danger" data-delete-selection @click="deleteSelected">删除 {{ selectedIds.length }} 段 · Del</button>
     </div>
     <div v-if="selectedModule && !pending" class="edit-commands">
       <button v-if="canChangeSymbol" class="btn small" type="button" data-switch-variant @click="changeSelectedVariant(nextSelectedVariant.key, $event)">切到 {{ nextSelectedVariant.label }} · Tab</button>
@@ -1024,9 +1049,11 @@ import { LineProperties } from '../../twin/properties.js'
 import LinePanel from './LinePanel.vue'
 import { planAlignment } from './straightAlignment.js'
 import { rackShuttleRoute, createLineExample } from '../track-models/lineRoutes.js'
+import { planTraffic } from '../track-models/lineTraffic.js'
+import { insertionReferences, removalImpact, replacementImpact } from './mapEditorReferences.js'
 import { withPropertyDraft } from '../../twin/propertyModels.js'
 import { motionExample } from '../../motion/example.js'
-import { motion, payloads, dirty, createDrawingProject } from '../../twin/editorSession.js'
+import { motion, payloads, dirty, saving, current, downloadDesign, snapshot as designSnapshot, createDrawingProject } from '../../twin/editorSession.js'
 import { pruneMapPayloads } from '../payloads/mountSettings.js'
 import { newLine, lineOf, normalizeLines, bindLineModules, compatibilityError, lineVehicles, bindVehicle, editVehicle, vehiclePart, vehicleMarks, vehicleIssue, DEFAULT_VEHICLE_LINKS, normalizeVehicleLinks } from '../track-models/lineConfig.js'
 import { editLines, activeLineId, editSigns, editVehicleLinks, editHistory as history, keepMapBindings, retainedVehicleLines } from './mapDocumentStore.js'
@@ -1108,8 +1135,16 @@ const stageRef = ref(null)
 const panelRef = ref(null)
 const panel = ref('')
 const focusMode = ref(false)
-const keys = [['Del','删除选中对象'],['Esc','取消操作或收起面板'],['Ctrl Z','撤销'],['Ctrl Y','重做'],['F','切换专注'],['R','旋转待放件'],['Tab','切换符号变量或横移方向']]
-function togglePanel(name) { panel.value = panel.value === name ? '' : name }
+const keys = [['Ctrl / Shift + 点击','增减本线选中轨段'],['Del','删除选中对象'],['Esc','取消操作或收起面板'],['Ctrl Z','撤销'],['Ctrl Y','重做'],['F','切换专注'],['R','旋转待放件'],['Tab','切换符号变量或横移方向']]
+function togglePanel(name) {
+  panel.value = panel.value === name ? '' : name
+  if (panel.value === 'properties') nextTick(() => {
+    const el = panelRef.value
+    if (!el) return
+    el.scrollTop = 0
+    if (window.matchMedia('(max-width: 860px)').matches) el.scrollIntoView({ block: 'nearest' })
+  })
+}
 function toggleFocus() {
   focusMode.value = !focusMode.value
   panel.value = ''
@@ -1142,7 +1177,12 @@ watch(activeLibraryId, () => { insertionHover.value = null })
 // Tab 沿用当前预览的实际接入口，移开后恢复轨道库的选口策略。
 const previewEntryId = ref('')
 watch(hoverPortKey, () => { previewEntryId.value = '' }, { flush: 'sync' })
-const selectedId = ref(null)
+const selectedIds = ref([])
+const selectedId = computed({
+  get: () => selectedIds.value.length === 1 ? selectedIds.value[0] : null,
+  set: id => { selectedIds.value = id ? [id] : [] }
+})
+const multiSelected = computed(() => selectedIds.value.length > 1)
 const selectedAttachmentKey = ref(null)
 const attachmentDialog = ref(null), attachmentChoices = ref([]), nearestKey = ref(null)
 const installation = ref(null)
@@ -1155,6 +1195,9 @@ const autoPickKeys = ref([])
 const autoCandidates = ref([])
 const ioOpen = ref(false)
 const ioText = ref('')
+const ioInput = ref(null)
+const ioBaseline = ref('')
+const ioChanged = computed(() => ioText.value !== ioBaseline.value)
 const ioError = ref('')
 const wireState = ref(null)
 const resizeState = ref(null)
@@ -1219,6 +1262,7 @@ function placementPortLabel(port) {
   return port.label || port.id
 }
 const selectedModule = computed(() => lineItems.value.find((item) => item.id === selectedId.value) || null)
+const selectedItems = computed(() => lineItems.value.filter(item => selectedIds.value.includes(item.id)))
 const attachmentLabel = Object.freeze({ rfid: 'RFID', qrcode: '二维码', mark: 'Mark', photoelectric: '传感器' })
 const attachmentCount = computed(() => MAP_MARKER_KINDS.reduce((sum, kind) => sum + (selectedModule.value?.markers?.[kind]?.length || 0), 0))
 function attachmentLane(kind, marker) {
@@ -1293,6 +1337,26 @@ const selectedTapInfo = computed(() => {
 })
 const tapRailCandidates = computed(() => (tapToolActive.value ? tapCandidateRanges(lineItems.value) : []))
 const assembled = computed(() => rack.value ? rackShuttleRoute(lineItems.value) : buildRouteFromMap(lineItems.value))
+const canClosePorts = computed(() => lineItems.value.length > 1 && ordinaryFreePortCount.value >= 2)
+const closureHint = computed(() => {
+  if (!freePortCount.value) return '本线端口已全部配对。'
+  if (!ordinaryFreePortCount.value) return '仅剩 T 接驳口，请用「T 形支线」继续连接。'
+  return '闭合需要不同轨段上的两个普通空闲端口。'
+})
+const trialWarning = computed(() => {
+  if (!lineItems.value.length) return ''
+  const plan = planTraffic({ line: activeLine.value, items: lineItems.value, route: assembled.value, vehicleLinks: editVehicleLinks.value })
+  const reasons = plan.blocked.map(car => car.id + ' ' + car.reason)
+  if (plan.trialError) reasons.unshift(plan.trialError)
+  return reasons.join('。')
+})
+const lineStatus = computed(() => {
+  if (!lineItems.value.length) return '空线路'
+  if (!assembled.value) return rack.value ? '待接通' : '待闭合'
+  if (trialWarning.value) return '已接通 · 查看试运行提示'
+  if (rack.value) return '可往返'
+  return freePortCount.value || routedModuleCount.value < lineItems.value.length ? '可运行局部环' : '已完整闭合'
+})
 const routedModuleCount = computed(() => {
   if (!assembled.value) return 0
   return new Set(assembled.value.steps.map((step) => step.instanceId)).size
@@ -1300,8 +1364,8 @@ const routedModuleCount = computed(() => {
 const loopStatus = computed(() => {
   if (!assembled.value) return '未闭合'
   const length = Math.round(assembled.value.length)
-  if (freePortCount.value) return `局部环可运行 · ${length} mm · 仍有 ${freePortCount.value} 空闲口`
-  if (routedModuleCount.value < lineItems.value.length) return `可跑局部环 ${length} mm（${routedModuleCount.value}/${lineItems.value.length} 件）`
+  if (freePortCount.value) return `局部环 · ${length} mm · 仍有 ${freePortCount.value} 空闲口`
+  if (routedModuleCount.value < lineItems.value.length) return `局部环 ${length} mm（${routedModuleCount.value}/${lineItems.value.length} 件）`
   return `已完整闭合 · ${length} mm`
 })
 const loopCoverageNote = computed(() => {
@@ -1353,6 +1417,11 @@ const canChangeSymbol = computed(() => canEditShape.value && !!nextSelectedVaria
 const deleteLabel = computed(() => selectedAttachment.value ? '删除' + selectedAttachment.value.kindLabel : '删除' + (selectedDef.value?.uiKind || '轨道'))
 const selectionLabel = computed(() => {
   if (pending.value) return '待放件 · Esc 取消'
+  if (multiSelected.value) {
+    const straights = selectedItems.value.filter(item => item.moduleId === 'straight')
+    const total = straights.reduce((sum, item) => sum + Number(item.params.length), 0)
+    return '已选 ' + selectedItems.value.length + ' 段' + (straights.length ? ' · 直轨合计 ' + displayMm(total) + ' mm' : '')
+  }
   if (selectedAttachment.value) return selectedAttachment.value.kindLabel + ' · ' + selectedAttachment.value.marker.id
   const item = selectedModule.value
   if (!item) return activeLine.value.name + ' · ' + lineItems.value.length + ' 件轨道'
@@ -1457,7 +1526,7 @@ function selectLine(id, keepPlacement = false) {
   cancelResize(false)
   cancelTapDrag(false)
   resetAutoTools()
-  insertionHover.value = null
+  cancelPointerEdits()
   hoverPortKey.value = selectedId.value = selectedAttachmentKey.value = null
   pending.value = pendingLengthEdit.value = installation.value = attachmentDrag.value = null
   activeLibraryId.value = 'straight'
@@ -1530,6 +1599,17 @@ function commitDocument(items, label, signs, lines = editLines.value, current, n
   return true
 }
 function loadDocument(items, label, signs, lines = [newLine()], vehicleLinks) {
+  if (saving.value) {
+    showError('方案正在保存，请稍后再替换地图。')
+    return false
+  }
+  const impact = replacementImpact(payloads.value, motion.value)
+  if (dirty.value || impact.length || editSigns.value.boards.length) {
+    const detail = impact.length ? '将清空' + impact.join('、') + '。' : ''
+    const unsaved = dirty.value ? '当前方案有未保存的修改。' : ''
+    if (!window.confirm(unsaved + '「' + label + '」会替换当前地图、线路和信息牌。' + detail +
+      '可用 Ctrl+Z 撤销。如需保留完整方案，请取消并先导出完整草稿。继续吗？')) return false
+  }
   const first = lines[0].id
   const normalized = items.map(item => ({ ...item, lineId: item.lineId ?? first }))
   if (!commitDocument(normalized, label, signs, lines, first)) return false
@@ -1540,7 +1620,7 @@ function loadDocument(items, label, signs, lines = [newLine()], vehicleLinks) {
   payloads.value = {}
   return true
 }
-function commit(next, label = '编辑地图', nextMotion = motion.value) {
+function commit(next, label = '编辑地图', nextMotion = motion.value, nextSigns = editSigns.value) {
   const { id: lineId, plateId } = activeLine.value
   const updated = next.map(item => ({ ...item, lineId, plateId }))
   for (const item of updated) {
@@ -1557,7 +1637,7 @@ function commit(next, label = '编辑地图', nextMotion = motion.value) {
       byId.delete(item.id)
     }
   }
-  return commitDocument([...merged, ...byId.values()], label, editSigns.value, editLines.value, undefined, nextMotion)
+  return commitDocument([...merged, ...byId.values()], label, nextSigns, editLines.value, undefined, nextMotion)
 }
 function applyHistorySnapshot({ instances, signs, lines, vehicleLinks, current, motion: savedMotion, payloads: savedPayloads, deviceSigns }, message) {
   restoreDeviceSigns(deviceSigns)
@@ -1615,7 +1695,7 @@ function releasePointerFocus(event) {
 
 function chooseLibrary(entry, event) {
   if (unavailable(entry)) return showError(unavailable(entry))
-  insertionHover.value = null
+  cancelPointerEdits()
   resetAutoTools()
   cancelTapDrag(false)
   activeLibraryId.value = entry.id
@@ -1761,11 +1841,24 @@ const activePreview = computed(() => {
   }
 })
 
+const insertionActive = computed(() => props.active && activeModuleId.value === 'translation' && placementConfig.value.ok &&
+  !pending.value && !wireState.value && !resizeState.value && !tapDragState.value && !attachmentDrag.value && !autoPickMode.value)
+
+function planInsertion(id, point) {
+  const result = planTranslationInsertion(lineItems.value, id, point, placementConfig.value.params, props.modelValue)
+  if (!result.ok) return result
+  try {
+    const original = lineItems.value.find(item => item.id === id)
+    const refs = insertionReferences(original, result.pieces, editSigns.value, motion.value)
+    return { ...result, ...refs }
+  } catch (error) {
+    return { ok: false, status: 'rejected', message: error.message }
+  }
+}
 const insertionPreview = computed(() => {
   const target = insertionHover.value
-  if (!target || activeModuleId.value !== 'translation' || !placementConfig.value.ok || tapToolActive.value ||
-      pending.value || wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value || !props.active) return null
-  const result = planTranslationInsertion(lineItems.value, target.instanceId, target.point, placementConfig.value.params)
+  if (!target || !insertionActive.value) return null
+  const result = planInsertion(target.instanceId, target.point)
   return {
     ...result,
     straightId: target.instanceId,
@@ -2085,7 +2178,7 @@ function armPending(event, auto = false) {
   const origin = viewCenterWorld()
   pending.value = { x: origin.x, z: origin.z, rot: 0, auto: !!auto }
   hoverPortKey.value = null
-  showNotice(`已准备待放件「${pendingDefName.value}」：在画布移动鼠标定位，按 R 旋转 90°，点击画布放置；Esc 取消。待放件尚未进入地图。`)
+  showNotice(`已准备「${pendingDefName.value}」，点按画布放置，拖动平移，R 旋转，Esc 取消。`)
   releasePointerFocus(event)
 }
 
@@ -2591,6 +2684,33 @@ function isTextEntry(target) {
   return !!element.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]')
 }
 
+function cancelPointerEdits() {
+  if (panState) finishPan(panState, true)
+  if (attachmentDrag.value) finishAttachmentDrag(attachmentDrag.value, true)
+  insertionHover.value = null
+}
+
+function clearMultiSelection() {
+  selectedId.value = null
+  showNotice('已取消多选。')
+}
+
+function cancelCanvasAction(event) {
+  const attachment = !!attachmentDrag.value
+  const translation = activeModuleId.value === 'translation' && !autoPickMode.value && !wireState.value && !resizeState.value && !tapDragState.value
+  if (!attachment && !translation && !pending.value) return false
+  event.preventDefault()
+  cancelPointerEdits()
+  if (attachment) showNotice('已取消附件拖动，里程未改变。')
+  else if (translation) {
+    pending.value = null
+    activeLibraryId.value = 'straight'
+    clearPreview()
+    showNotice('已退出平移切轨工具，可点选轨道。')
+  } else clearPending(true)
+  return true
+}
+
 function onWindowKeydown(event) {
   if (!props.active || event.isComposing || installation.value || cadOpen.value || document.querySelector('dialog[open]')) return
   if (event.target?.closest?.('.sidebar, .topbar, .design-bar')) return
@@ -2601,6 +2721,8 @@ function onWindowKeydown(event) {
   }
   if (event.key === 'Escape') {
     if (isTextEntry(event.target)) return
+    if (cancelCanvasAction(event)) return
+    if (panState) cancelPointerEdits()
     if (wireState.value) {
       event.preventDefault()
       cancelWire(true)
@@ -2621,11 +2743,6 @@ function onWindowKeydown(event) {
       leaveTapTool(true)
       return
     }
-    if (pending.value) {
-      event.preventDefault()
-      clearPending(true)
-      return
-    }
     if (autoPickMode.value) {
       resetAutoTools()
       hoverPortKey.value = null
@@ -2641,6 +2758,12 @@ function onWindowKeydown(event) {
     }
     if (fitGap.value) {
       setFitGap(false)
+      event.preventDefault()
+      return
+    }
+    if (multiSelected.value) {
+      clearPreview()
+      clearMultiSelection()
       event.preventDefault()
       return
     }
@@ -2715,6 +2838,7 @@ function resetAutoTools() {
 }
 
 function toggleAutoPick() {
+  if (!autoPickMode.value && !canClosePorts.value) return
   fitGap.value = false
   if (autoPickMode.value) {
     resetAutoTools()
@@ -2725,16 +2849,6 @@ function toggleAutoPick() {
   if (tapToolActive.value) {
     cancelTapDrag(false)
     activeLibraryId.value = 'straight'
-  }
-  if (ordinaryFreePortCount.value < 2) {
-    resetAutoTools()
-    const tapOnly = freePortCount.value - ordinaryFreePortCount.value
-    showError(ordinaryFreePortCount.value === 0
-      ? (tapOnly > 0
-          ? `当前只有 ${tapOnly} 个空闲 T 接驳口；自动闭合只处理普通端口，不会占用 T 口。请用「T 形支线」工具继续连接，或选中主轨清理空 T。`
-          : '当前没有空闲端口可点选；可以切换到运行演示。')
-      : '当前只有一个普通空闲端口，至少还需要另一个普通空闲端才能点选闭合；请先补放缺失的轨道或恢复默认闭环。')
-    return
   }
   autoPickMode.value = true
   autoPickKeys.value = []
@@ -2779,13 +2893,13 @@ function applyAutoClose(fromKey, toKey) {
 }
 
 function closeReadyGap() {
-  if (tapToolActive.value) {
-    cancelTapDrag(false)
-    activeLibraryId.value = 'straight'
-  }
-  resetAutoTools()
-  pending.value = null
+  if (!canClosePorts.value) return
   const scan = findAutoClosures(lineItems.value)
+  if (scan.status === 'ready' || scan.status === 'ambiguous') {
+    if (tapToolActive.value) leaveTapTool(false)
+    resetAutoTools()
+    pending.value = null
+  }
   if (scan.status === 'ready') {
     applyAutoClose(scan.candidates[0].fromKey, scan.candidates[0].toKey)
     return
@@ -2796,19 +2910,7 @@ function closeReadyGap() {
     return
   }
   const ordinaryFree = ordinaryFreePortCount.value
-  const tapOnlyFree = freePortCount.value - ordinaryFree
-  if (ordinaryFree === 0 && tapOnlyFree > 0) {
-    showNotice(`当前仅有 ${tapOnlyFree} 个空闲 T 接驳口；自动闭合不会把 T 口当普通端口。请用「T 形支线」工具继续连接，或选中主轨清理空 T。`)
-    return
-  }
-  if (ordinaryFree === 0) {
-    showNotice('当前没有空闲端口，无需再闭合；可以切换到运行演示。')
-    return
-  }
-  if (ordinaryFree < 2) {
-    showError('当前只有一个普通空闲端口，至少还需要另一个普通空闲端才能自动闭合；请先补放缺失的轨道或恢复默认闭环。')
-    return
-  }
+  autoCandidates.value = []
   const detail = ordinaryFree === 2 && scan.rejected.length === 1 ? ` ${scan.rejected[0].message}` : ''
   showError(`有 ${ordinaryFree} 个普通空闲端口，但没有可自动闭合的端口对。两端需分属不同轨道、同层并朝向缺口（补段 1–6000 mm、偏转不超过 30°；已单端接好的直轨越过目标不超过 30 mm 可自动缩短）。${detail} 可点「点选两个端口」检查具体原因，或先调整 / 删除明显错位的轨道。`)
 }
@@ -2932,23 +3034,37 @@ function selectModule(id) {
 }
 
 function onModulePointerDown(id, event) {
-  if (event.button !== 0) return
-  if (pending.value) {
-    onCanvasPointerDown(event)
+  if (event.button !== 0 || event.isPrimary === false || panState || attachmentDrag.value) return
+  if (pending.value) return onCanvasPointerDown(event)
+  const target = lineItems.value.find(item => item.id === id)
+  if (!target || tapToolActive.value || autoPickMode.value || wireState.value || resizeState.value || tapDragState.value) return
+  if (event.ctrlKey || event.metaKey || event.shiftKey) {
+    if (activeModuleId.value === 'translation') activeLibraryId.value = 'straight'
+    selectedAttachmentKey.value = null
+    selectedIds.value = selectedIds.value.includes(id)
+      ? selectedIds.value.filter(other => other !== id) : [...selectedIds.value, id]
+    insertionHover.value = null
+    showNotice(multiSelected.value ? 'Ctrl 或 Shift 点击增减选择，Esc 取消，Del 批量删除。' : '')
     return
   }
-  const target = lineItems.value.find((instance) => instance.id === id)
-  if (activeModuleId.value === 'translation' && target?.moduleId === 'straight' && placementConfig.value.ok &&
-      !wireState.value && !resizeState.value && !tapDragState.value && !attachmentDrag.value && !autoPickMode.value) {
-    const result = planTranslationInsertion(lineItems.value, id, pointerWorldFromEvent(event), placementConfig.value.params)
-    insertionHover.value = null
-    if (!result.ok) return showError(result.message)
-    if (!commit(result.instances, '直轨中段插入平移切轨')) return
-    selectedId.value = result.transfer.id
-    showNotice('已插入平移切轨：A 线保持贯通，B 线两端留空。按 Ctrl+Z 可撤销。')
+  if (insertionActive.value && target.moduleId === 'straight') {
+    // 捕获指针，在画布通用拖动阈值内松手才提交切轨。
+    insertionHover.value = { instanceId: id, point: pointerWorldFromEvent(event) }
+    onCanvasPointerDown(event, id)
     return
   }
   selectModule(id)
+}
+
+function insertAt(id, event) {
+  insertionHover.value = null
+  if (!insertionActive.value) return
+  const result = planInsertion(id, pointerWorldFromEvent(event))
+  if (!result.ok) return showError(result.message)
+  if (!commit(result.instances, '直轨中段插入平移切轨', result.motion, result.signs)) return
+  selectedAttachmentKey.value = null
+  selectedId.value = result.transfer.id
+  showNotice('已插入平移切轨，A 线保持贯通，B 线两端留空。按 Ctrl+Z 可撤销。')
 }
 
 function applySelectedProperties(updates, label) {
@@ -3101,8 +3217,21 @@ function fitSelectedToGap() {
 }
 
 function deleteSelected() {
-  if (wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value) return showNotice('请先结束拖动。')
+  if (panState || wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value) return showNotice('请先结束拖动。')
   if (pending.value) return showNotice('按 Esc 退出待放件，再选中要删除的对象。')
+  if (multiSelected.value) {
+    const items = selectedItems.value
+    const impact = removalImpact(items, portIndex.value, editSigns.value, motion.value)
+    const detail = impact.length ? '涉及' + impact.join('、') + '。' : ''
+    if (!window.confirm('删除本线选中的 ' + items.length + ' 段轨道（' + selectedIds.value.join('、') + '）？' + detail + '可一次撤销。')) return
+    const next = lineItems.value.filter(item => !selectedIds.value.includes(item.id))
+    if (!commit(next, '批量删除轨道')) return
+    selectedId.value = null
+    hoverPortKey.value = null
+    resetAutoTools()
+    showNotice('已删除 ' + items.length + ' 段轨道，可用 Ctrl+Z 一次撤销。')
+    return
+  }
   const id = selectedId.value
   if (!id) return showNotice('请先选中要删除的轨道或附件。')
   const instance = lineItems.value.find((item) => item.id === id)
@@ -3120,9 +3249,7 @@ function deleteSelected() {
     }
     return
   }
-  const linked = new Set(signTargets([instance],[]).map(t=>t.key))
-  const boards = editSigns.value.boards.filter(b=>linked.has(b.target)).length
-  const impact = [instance.station && '旧工位 '+instance.station.key, attachmentCount.value && attachmentCount.value+' 件附件', boards && boards+' 块信息牌', instance.taps?.length && instance.taps.length+' 个 T 接驳口'].filter(Boolean)
+  const impact = removalImpact([instance], null, editSigns.value, motion.value)
   if (impact.length && !window.confirm('删除轨道 '+id+' 将一并移除'+impact.join('、')+'。确认删除？')) return
   const next = lineItems.value.filter((item) => item.id !== id)
   pending.value = null
@@ -3143,15 +3270,26 @@ function deleteSelected() {
 
 // ---------- 地图文件 ----------
 
-function loadCurrentIntoText() {
-  ioText.value = JSON.stringify(serializeMap(props.modelValue, { signs: editSigns.value, lines: editLines.value, vehicleLinks: editVehicleLinks.value }), null, 2)
-  ioError.value = ''
-  ioOpen.value = true
+function backupDesign() {
+  try {
+    downloadDesign({ name: '临时地图', ...current.value, document: designSnapshot() }, true)
+    showNotice('已导出完整方案草稿。')
+  } catch (err) { showError(err.message) }
 }
 
+function currentMapText() {
+  return JSON.stringify(serializeMap(props.modelValue, { signs: editSigns.value, lines: editLines.value, vehicleLinks: editVehicleLinks.value }), null, 2)
+}
+function loadCurrentIntoText() {
+  if (ioChanged.value && !window.confirm('读取当前地图会覆盖尚未导入的文本，继续吗？')) return
+  try {
+    ioText.value = ioBaseline.value = currentMapText()
+    ioError.value = ''
+  } catch (err) { ioError.value = err.message }
+}
 function toggleIo() {
-  if (!ioOpen.value) loadCurrentIntoText()
-  else ioOpen.value = false
+  ioOpen.value = !ioOpen.value
+  if (ioOpen.value && !ioChanged.value) loadCurrentIntoText()
 }
 
 function openCad() {
@@ -3173,11 +3311,8 @@ function importMap(event, data = ioText.value, label = '导入地图 JSON') {
     ioError.value = error
     return
   }
-  cancelWire(false)
-  cancelResize(false)
-  cancelTapDrag(false)
-  pending.value = null
   if (!loadDocument(instances, label, signs || emptySigns(), lines, vehicleLinks)) return
+  if (event) ioBaseline.value = ioText.value
   selectedId.value = null
   hoverPortKey.value = null
   ioError.value = ''
@@ -3197,18 +3332,21 @@ function importMap(event, data = ioText.value, label = '导入地图 JSON') {
 }
 
 async function copyMap() {
-  loadCurrentIntoText()
   try {
-    await navigator.clipboard?.writeText(ioText.value)
-    showNotice('地图 JSON 已复制到剪贴板')
+    if (!navigator.clipboard?.writeText) throw Error('剪贴板不可用')
+    await navigator.clipboard.writeText(ioText.value)
+    showNotice('已复制输入框内容。')
   } catch {
-    showError('无法访问剪贴板，请手动复制文本框内容')
+    ioInput.value?.select()
+    showError('无法访问剪贴板，已选中文本，请手动复制。')
   }
 }
 
 function downloadMap() {
-  loadCurrentIntoText()
-  const blob = new Blob([ioText.value], { type: 'application/json;charset=utf-8' })
+  let text
+  try { text = currentMapText() }
+  catch (err) { showError(err.message); return }
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -3239,11 +3377,7 @@ function loadLineExample() {
 
 function restoreDefault() {
   const next = createDefaultMap()
-  cancelWire(false)
-  cancelResize(false)
-  cancelTapDrag(false)
-  pending.value = null
-  loadDocument(next, '加载示例闭环', emptySigns())
+  if (!loadDocument(next, '加载示例闭环', emptySigns())) return
   selectedId.value = null
   hoverPortKey.value = null
   ioOpen.value = false
@@ -3255,16 +3389,12 @@ function restoreDefault() {
 
 /** 用户主动从空白地图开始；保留撤销能力，不自动恢复默认成品。 */
 function createBlankMap() {
-  cancelWire(false)
-  cancelResize(false)
-  cancelTapDrag(false)
-  pending.value = null
+  if (!loadDocument([], '新建空白地图', emptySigns())) return
   selectedId.value = null
   hoverPortKey.value = null
   ioOpen.value = false
   ioError.value = ''
   resetAutoTools()
-  loadDocument([], '新建空白地图', emptySigns())
   nextTick(() => {
     if (!lineItems.value.length && props.active && !pending.value) {
       fitView()
@@ -3361,9 +3491,7 @@ function restoreSavedMap(name, event) {
     releasePointerFocus(event)
     return
   }
-  cancelWire(false)
-  cancelResize(false)
-  pending.value = null
+  if (!loadDocument(restored.instances, `恢复本地存档「${entry.name}」`, restored.signs || emptySigns(), restored.lines, restored.vehicleLinks)) return
   pendingOverwriteName.value = ''
   pendingDeleteName.value = ''
   resetAutoTools()
@@ -3373,7 +3501,6 @@ function restoreSavedMap(name, event) {
   saveNameInput.value = entry.name
   savedActiveName.value = entry.name
   savedMapsError.value = readSavedMaps(getLocalStorage()).error || ''
-  loadDocument(restored.instances, `恢复本地存档「${entry.name}」`, restored.signs || emptySigns(), restored.lines, restored.vehicleLinks)
   nextTick(() => fitView())
   showNotice(`已恢复本地存档「${entry.name}」（${restored.instances.length} 件模块）；可用 Ctrl+Z 撤销恢复。`)
   releasePointerFocus(event)
@@ -3503,8 +3630,9 @@ function onWheel(event) {
   zoomBy(Math.exp(-event.deltaY * 0.0015), x, y)
 }
 
-function onCanvasPointerDown(event) {
-  if (event.button !== 0) return
+function onCanvasPointerDown(event, insertId = null) {
+  if (event.button !== 0 || panState || event.isPrimary === false || attachmentDrag.value ||
+      wireState.value || resizeState.value || tapDragState.value) return
   const moduleElement = event.target?.closest?.('[data-module-id]')
   panState = {
     pointerId: event.pointerId,
@@ -3513,6 +3641,7 @@ function onCanvasPointerDown(event) {
     panX: panX.value,
     panY: panY.value,
     moved: false,
+    insertId,
     moduleId: moduleElement?.getAttribute('data-module-id') || null
   }
   try {
@@ -3544,6 +3673,7 @@ function onCanvasPointerMove(event) {
     const dy = event.clientY - panState.startY
     if (!panState.moved && Math.hypot(dx, dy) > 4) panState.moved = true
     if (!panState.moved) return
+    insertionHover.value = null
     isPanning.value = true
     panX.value = panState.panX + dx
     panY.value = panState.panY + dy
@@ -3561,8 +3691,7 @@ function onCanvasPointerMove(event) {
 }
 
 function updateTranslationInsertionHover(event) {
-  if (activeModuleId.value !== 'translation' || !placementConfig.value.ok || tapToolActive.value || pending.value ||
-      wireState.value || resizeState.value || tapDragState.value || attachmentDrag.value || autoPickMode.value || !props.active) {
+  if (!insertionActive.value || event.ctrlKey || event.metaKey || event.shiftKey) {
     insertionHover.value = null
     return
   }
@@ -3590,13 +3719,23 @@ function finishPan(event, cancelled) {
   } catch {
     // 指针捕获可能已由浏览器释放。
   }
-  if (cancelled || state.moved) return
+  if (state.insertId) insertionHover.value = null
+  if (cancelled || state.moved || Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > 4) return
+  const rect = svgRef.value.getBoundingClientRect()
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return
+  if (state.insertId) {
+    const releasedOn = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-module-id]')
+    if (releasedOn?.getAttribute('data-module-id') === state.insertId) insertAt(state.insertId, event)
+    return
+  }
   if (pending.value) {
+    // 触摸操作没有悬停事件，落点以本次松手位置为准。
+    Object.assign(pending.value, pointerWorldFromEvent(event))
     placePending()
     return
   }
   if (state.moduleId) selectModule(state.moduleId)
-  else selectedId.value = null
+  else selectedId.value = selectedAttachmentKey.value = null
 }
 
 function onCanvasPointerUp(event) {
@@ -3806,8 +3945,7 @@ watch(() => props.active, (isActive) => {
     if (wireState.value) cancelWire(false)
     if (resizeState.value) cancelResize(false)
     hoverPortKey.value = null
-    panState = null
-    isPanning.value = false
+    cancelPointerEdits()
     clearPortClickGuard()
     resetAutoTools()
     return
@@ -3848,8 +3986,7 @@ onBeforeUnmount(() => {
   clickGuardTimer = null
   resizeObserver?.disconnect()
   resizeObserver = null
-  panState = null
-  isPanning.value = false
+  cancelPointerEdits()
   clearPortClickGuard()
   cancelTapDrag(false)
   clearPortClickGuard()
@@ -3960,12 +4097,14 @@ defineExpose({ appendSurvey, applySurveyBindings, applyProperties, applyMotionSe
 .me-properties-card {
   border-color: var(--accent-border);
 }
-.me-compose-card {
-  display: grid;
-  gap: 8px;
+.me-compose-card, .me-ids {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.me-compose-card summary,.me-ids summary {cursor:pointer;color:var(--accent-text);font-weight:600}
+.me-compose-card[open] > * + *,.me-ids[open] > * + * {margin-top:8px}
+.me-canvas-status.blocked .me-status-dot {background:var(--warn-text)}
+.readout .trial-warning {color:var(--warn-text);font-weight:600}
 .me-port-list {
   display: grid;
   gap: 5px;

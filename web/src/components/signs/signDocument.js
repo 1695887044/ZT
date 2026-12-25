@@ -95,7 +95,6 @@ export function validateSigns(raw, targets) {
       const item = refs.get(b.templateId).get(link.id)
       check(item && !['text','line'].includes(item.type), '绑定控件')
       check((link.plc === undefined) !== (link.source === undefined), '绑定数据源')
-      if (link.plc !== undefined) check(item.slot, '变量槽')
       const value = link.plc === undefined ? { source: str(link.source, 100, '仿真字段', true) } : { plc: readPoint(link.plc) }
       if (item.type === 'number') {
         if (link.unit !== undefined) value.unit = str(link.unit, 20, '单位')

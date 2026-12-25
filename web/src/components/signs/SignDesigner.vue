@@ -1,8 +1,8 @@
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="sd" aria-label="信息牌设计器" @cancel.prevent="requestClose" @keydown.stop="keyDown" @input="error = ''" @change="error = ''">
+    <dialog ref="dialog" class="sd" :aria-label="templateMode ? '信息牌设计器' : '信息牌配置与绑定'" @cancel.prevent="requestClose" @keydown.stop="keyDown" @input="error = ''" @change="error = ''">
       <header>
-        <strong>{{ templateMode ? '编辑信息牌模板' : '信息牌设计器' }}</strong><span>{{ scope }} · {{ resolved.items.some(i => i.plc) ? 'PLC 只读预览' : '仿真预览' }}</span>
+        <strong>{{ templateMode ? '编辑信息牌模板' : '信息牌配置与绑定' }}</strong><span>{{ scope }} · {{ resolved.items.some(i => i.plc) ? 'PLC 只读预览' : '仿真预览' }}</span>
         <div class="sd-actions"><button class="btn ghost" @click="requestClose">取消</button><button class="btn primary" data-sign-apply @click="apply">应用配置</button></div>
       </header>
       <div v-if="error || saveError" class="sd-error" role="alert">{{ error || saveError }}</div>
@@ -32,17 +32,18 @@
             <label>{{ board.mode !== 'always' ? '报警自动弹出' : '画面外报警提示' }}<select aria-label="报警自动弹出" :value="board.popup || 'warning'" @change="board.popup = $event.target.value">
               <option v-for="(label,k) in POPUPS" :key="k" :value="k">{{ label }}</option>
             </select></label>
-            <p v-if="board.mode !== 'always' && board.popup !== 'off'">{{ layout.items.some(i => i.rules) ? '报警持续显示，恢复后按原策略收起。' : '在控件属性中开启条件变色，即可触发报警。' }}</p>
+            <p v-if="board.mode !== 'always' && board.popup !== 'off'">{{ layout.items.some(i => i.rules) ? '报警持续显示，恢复后按原策略收起。' : '请在信息牌模板中设置条件变色规则。' }}</p>
             <SignDevice v-if="candidates.length" :key="board.id + ':' + layout.id" :board="board" :layout="layout" :targets="targets" :candidates="candidates" :catalog="catalog" />
             <div class="sd-row"><label>向右 px<input type="number" v-model.number="board.x" min="-1000" max="1000"></label><label>向上 px<input type="number" v-model.number="board.y" min="-1000" max="1000"></label></div>
           </template>
           <p v-else-if="!target.dormant">点「添加」将当前模板挂到此设备。</p>
           </template>
-          <p v-else>此处设计通用版式。每块牌的数据源和显示策略在「对象引用」中单独设置。</p>
-          <h3>模板库</h3>
-          <label>{{ board ? '此牌使用的模板' : '当前模板' }}<select :value="layout.id" data-sign-template @change="useTemplate($event.target.value)">
+          <p v-else>此处设计通用版式。变量和显示策略请在「小车管理 → 设备显示」中设置。</p>
+          <h3>{{ templateMode ? '模板库' : '引用模板' }}</h3>
+          <label>{{ board ? '此牌使用的模板' : '当前模板' }}<select :value="layout.id" data-sign-template @change="changeTemplate($event.target)">
             <option v-for="t in draft.templates" :key="t.id" :value="t.id">{{ labels.get(t.id) }} · {{ uses(t.id) }} 块</option>
           </select></label>
+          <template v-if="templateMode">
           <div class="sd-row"><button class="btn small ghost" @click="newTemplate()">新建</button><button class="btn small ghost" @click="duplicate">复制</button><button class="btn small ghost" @click="library = !library">管理</button></div>
           <section v-if="library" class="sd-library">
             <div v-for="t in draft.templates" :key="t.id" class="sd-row"><span>{{ t.name }} · {{ uses(t.id) }}</span><button v-if="!uses(t.id) && draft.templates.length > 1" class="sd-link" @click="removeTemplate(t.id)">删除</button></div>
@@ -53,32 +54,50 @@
           <label>模板名称<input type="text" maxlength="48" v-model="layout.name"></label>
           <div class="sd-row"><label>宽 px<input type="number" min="100" max="640" :value="layout.width" @change="resize('width', $event)"></label><label>高 px<input type="number" min="40" max="480" :value="layout.height" @change="resize('height', $event)"></label></div>
           <div class="sd-row"><label>背景<input type="color" v-model="layout.background"></label><label>不透明度 %<input type="number" min="0" max="100" v-model.number="layout.opacity"></label></div>
+          </template>
         </aside>
         <main>
           <p class="sd-shared">{{ templateMode ? '模板预览 · 已引用 ' + uses(layout.id) + ' 块' : !board ? '模板预览 · 尚未添加到当前对象' : '草稿预览 · 应用配置后生效' }}</p>
-          <div class="sd-palette"><button v-for="(name, type) in TYPES" :key="type" draggable="true" :data-add-item="type" @dragstart="$event.dataTransfer.setData('text/plain', type)" @click="addItem(type)">{{ name }}</button></div>
+          <div v-if="templateMode" class="sd-palette"><button v-for="(name, type) in TYPES" :key="type" draggable="true" :data-add-item="type" @dragstart="$event.dataTransfer.setData('text/plain', type)" @click="addItem(type)">{{ name }}</button></div>
           <div class="sd-stage" ref="stage" @pointerdown.self="selected = ''" @dragover.prevent @drop.prevent="drop">
             <div ref="frame" :style="{width: layout.width * zoom + 'px',height: layout.height * zoom + 'px'}">
-              <SignFace :style="{ transform: 'scale(' + zoom + ')',transformOrigin:'top left'}" :layout="resolved" :values="sample" :editable="!preview" :selected="preview ? '' : selected" @select="selected = $event" @geometry="geometry" />
+              <SignFace :style="{ transform: 'scale(' + zoom + ')',transformOrigin:'top left'}" :layout="resolved" :values="sample" :editable="templateMode && !preview" :selectable="!templateMode && !!board && !preview" :selected="preview ? '' : selected" @select="selected = $event" @geometry="geometry" />
             </div>
           </div>
-          <div class="sd-row sd-tools"><span>{{ layout.width }} × {{ layout.height }} px · {{ Math.round(zoom * 100) }}%</span><button class="btn small ghost" @click="preview = !preview">{{ preview ? '返回编辑' : '预览效果' }}</button></div>
-          <p>点击或拖入控件，拖动右下角调整大小。方向键微调，Delete 删除。</p>
-          <p v-if="uses(layout.id) > 1" class="sd-shared">{{ uses(layout.id) }} 块牌共用布局和变色规则。数据源、设备和报警弹出策略仅影响当前牌。</p>
+          <div class="sd-row sd-tools"><span>{{ layout.width }} × {{ layout.height }} px · {{ Math.round(zoom * 100) }}%</span><button class="btn small ghost" @click="preview = !preview">{{ preview ? '返回' : '预览效果' }}</button></div>
+          <p v-if="templateMode">点击或拖入控件，拖动右下角调整大小。方向键微调，Delete 删除。</p>
+          <p v-else>点击动态控件或选择图层，为当前信息牌绑定变量。版式和变色规则请在「信息牌模板」中编辑。</p>
+          <p v-if="templateMode && uses(layout.id)" class="sd-shared">应用后将同步更新 {{ uses(layout.id) }} 块牌的版式和变色规则。</p>
           <p v-else>{{ mapMode ? '应用后请保存方案。' : '应用后配置保存在当前浏览器。' }}实时值不随模板保存。</p>
         </main>
         <aside class="sd-props">
-          <h3>控件属性</h3>
+          <h3>{{ templateMode ? '控件属性' : '变量绑定' }}</h3>
           <select aria-label="选择图层" v-model="selected" @change="preview = false"><option value="">选择控件 · {{ layout.items.length }} 层</option>
             <option v-for="(i,n) in resolved.items" :key="i.id" :value="i.id">{{ n+1 }} · {{ TYPES[i.type] }} {{ layerLabel(i) }}</option>
           </select>
-          <template v-if="item">
+          <template v-if="!templateMode">
+            <p v-if="!board">先添加信息牌，再为此设备配置变量。</p>
+            <p v-else-if="!item">选择一个动态控件，设置仿真字段或 PLC 变量。</p>
+            <p v-else-if="['text','line'].includes(item.type)">静态控件无需绑定。</p>
+            <template v-else>
+              <SignSource :fields="target.fields" :item="item" :doc="draft" :board="board" :catalog="catalog" />
+              <div v-if="item.type==='number' && link?.plc" class="sd-row">
+                <label>单位<input type="text" maxlength="20" :value="link.unit ?? item.unit" @input="link.unit=$event.target.value"></label>
+                <label>小数位<input type="number" min="0" max="6" :value="link.decimals ?? item.decimals" @input="link.decimals=$event.target.valueAsNumber"></label>
+              </div>
+            </template>
+          </template>
+          <template v-else-if="item">
             <label v-if="item.type === 'text' || item.type === 'lamp'">{{ item.type === 'text' ? '显示文字' : '灯旁文字' }}<input type="text" maxlength="180" v-model="item.text"></label>
             <template v-if="!['text','line'].includes(item.type)">
-              <SignSource :fields="target.fields" :item="item" :doc="draft" :board="board" :catalog="catalog" />
-              <SignConditions :item="item" :binary="item.type === 'lamp' || link?.plc?.bit != null" />
+              <label>默认仿真字段<select v-model="item.source" aria-label="默认仿真字段">
+                <option v-if="!Object.hasOwn(SOURCES,item.source)" :value="item.source">{{ item.source }}</option>
+                <option v-for="(caption,key) in SOURCES" :key="key" :value="key">{{ caption }}</option>
+              </select></label>
+              <label class="sd-check"><input type="checkbox" :checked="item.slot" @change="setSlot($event.target.checked)">未绑定时显示空值</label>
+              <SignConditions :item="item" :binary="item.type === 'lamp'" />
             </template>
-            <div class="sd-row" v-if="item.type === 'number'"><label>单位<input type="text" maxlength="20" :value="link?.unit ?? item.unit" @input="format.unit = $event.target.value"></label><label>小数位<input type="number" min="0" max="6" :value="link?.decimals ?? item.decimals" @input="format.decimals = $event.target.valueAsNumber"></label></div>
+            <div class="sd-row" v-if="item.type === 'number'"><label>单位<input type="text" maxlength="20" :value="item.unit" @input="item.unit = $event.target.value"></label><label>小数位<input type="number" min="0" max="6" :value="item.decimals" @input="item.decimals = $event.target.valueAsNumber"></label></div>
             <label v-if="item.type === 'enum'">枚举映射<textarea v-model="item.choices" rows="2" maxlength="400" placeholder="0=空载,1=已载货"></textarea></label>
             <label v-if="item.type === 'bar'">满值<input type="number" min="1" max="1000000" v-model.number="item.max"></label>
             <div v-for="keys in [['x','y'],['w','h']]" :key="keys[0]" class="sd-row">
@@ -91,7 +110,7 @@
           <p v-else>在画布中选中控件，或从图层列表选择被遮挡的控件。</p>
         </aside>
       </div>
-      <DraftExitDialog ref="exitDialog" title="信息牌草稿尚未应用" detail="放弃后，本次对信息牌和模板的修改将丢失。" apply-label="应用配置" @apply="apply" @discard="emit('close')" />
+      <DraftExitDialog ref="exitDialog" title="信息牌草稿尚未应用" :detail="templateMode ? '放弃后，本次模板修改将丢失。' : '放弃后，本次设备显示和变量绑定修改将丢失。'" apply-label="应用配置" @apply="apply" @discard="emit('close')" />
     </dialog>
   </Teleport>
 </template>
@@ -109,15 +128,15 @@ import SignConditions from './SignConditions.vue'
 import { bindingOf, setBinding, resolveLayout } from './signBindings.js'
 import { POPUPS } from './signRules.js'
 import { useSignCatalog } from './useSignCatalog.js'
-const props = defineProps({ doc: Object, targets: Array, initial: String, scope: String, mapMode: Boolean,
-  templateMode:Boolean, templateId:String, saveError:String })
+const props = defineProps({ doc: Object, targets: Array, initial: String, initialBoard:String, scope: String, mapMode: Boolean,
+  templateMode:Boolean, templateId:String, preset:Boolean, saveError:String })
 const emit = defineEmits(['close', 'apply'])
 const dialog = ref(), stage = ref(), frame = ref(), file = ref()
 const draft = ref(copy(props.doc))
 const catalog = useSignCatalog()
 if (!draft.value.templates.length) draft.value.templates = starterTemplates()
-const targetKey = ref(props.initial || draft.value.boards[0]?.target || props.targets[0]?.key)
-const target = computed(() => props.targets.find(t => t.key === targetKey.value) || props.targets[0] || { key:'', name:'设备名称', id:'示例' })
+const targetKey = ref(props.initial || props.targets[0]?.key)
+const target = computed(() => props.templateMode ? { id:'01', name:'设备名称' } : props.targets.find(t => t.key === targetKey.value) || props.targets[0] || { key:'', name:'设备名称', id:'示例' })
 const labels = computed(() => layoutLabels(draft.value.templates))
 const filter=ref('')
 const matches=computed(()=>{
@@ -128,16 +147,18 @@ const matches=computed(()=>{
 const choices = computed(() => matches.value.some(t => t.key === target.value.key) ? matches.value : [target.value, ...matches.value])
 const boards = computed(() => draft.value.boards.filter(b => b.target === target.value.key))
 const assigned = computed(() => new Set(draft.value.boards.map(b => b.target)))
-const boardId = ref(props.templateMode ? '' : boards.value[0]?.id || '')
+const boardId = ref(props.templateMode ? '' : boards.value.find(b => b.id === props.initialBoard)?.id || boards.value[0]?.id || '')
 const board = computed(() => boards.value.find(b => b.id === boardId.value))
-let initialDraft
 const freeTemplate = ref(props.templateMode ? props.templateId || draft.value.templates[0].id : defaultTemplate())
 const layout = computed(() => draft.value.templates.find(t => t.id === (board.value?.templateId || freeTemplate.value)) || draft.value.templates[0])
 const selected = ref(''), error = ref(''), preview = ref(false), library = ref(false)
 const item = computed(() => layout.value.items.find(i => i.id === selected.value))
-const resolved = computed(() => resolveLayout(layout.value, board.value))
+const resolved = computed(() => props.templateMode ? layout.value : resolveLayout(layout.value, board.value))
 const link = computed(() => item.value && bindingOf(board.value, item.value))
-const format = computed(() => link.value?.plc ? link.value : item.value)
+function setSlot(checked) {
+  if (checked) item.value.slot = true
+  else delete item.value.slot
+}
 const candidates = computed(() => draft.value.boards.filter(b => b.templateId === layout.value.id && b.bindings?.some(l => l.plc?.variable)))
 const typography = computed(() => !['bar','line'].includes(item.value?.type))
 const uses = id => draft.value.boards.filter(b => b.templateId === id).length
@@ -169,19 +190,7 @@ function setMode(mode) {
 }
 function defaultTemplate() {
   if (target.value.subId || target.value.parent || target.value.equipmentId || target.value.payloadId || target.value.station) {
-    const id='model-info'
-    if (!draft.value.templates.some(t=>t.id===id)) {
-      const template=starterTemplates()[1]
-      template.id=id
-      template.name='模型与机构'
-      template.height=140
-      template.items.push(makeItem('text','l3',{text:'读数',y:104,w:54,color:'#aec1da'}),
-        makeItem('field','v3',{source:'reading',x:73,y:104,w:147,align:'right'}))
-      draft.value.templates.push(template)
-      // 首次浏览子机构自动生成的预览模板不算编辑。
-      if (initialDraft && !initialDraft.templates.some(t => t.id === id)) initialDraft.templates.push(copy(template))
-    }
-    return id
+    if (draft.value.templates.some(t => t.id === 'model-info')) return 'model-info'
   }
   const wanted = target.value.moving ? 'car' : 'track'
   return draft.value.templates.find(t => t.id === wanted)?.id || draft.value.templates[0].id
@@ -201,42 +210,56 @@ function addBoard() {
 }
 // 首次打开直接给出一块可编辑草稿，取消不写入地图。
 if (props.templateMode) {
-  if (!props.templateId) newTemplate()
+  if (props.preset) {
+    const template = starterTemplates()[1]
+    template.items.push(makeItem('text','l3',{text:'读数',y:104,w:54,color:'#aec1da'}),
+      makeItem('field','v3',{source:'reading',x:73,y:104,w:147,align:'right'}))
+    draft.value.templates.push({ ...template, id:'model-info', name:'模型与机构', height:140 })
+    useTemplate('model-info')
+  } else if (!props.templateId) newTemplate()
 } else if (!boards.value.length && (props.initial || !draft.value.boards.length)) addBoard()
-initialDraft = copy(draft.value)
+const initialDraft = copy(draft.value)
 const exitDialog = ref(null)
 function requestClose() {
   if (JSON.stringify(initialDraft) === JSON.stringify(draft.value)) emit('close')
   else exitDialog.value.showModal()
 }
 function removeBoard() {
+  if (board.value.bindings?.length && !window.confirm('移除此牌将清除它的变量绑定，是否继续？')) return
   freeTemplate.value = layout.value.id
   draft.value.boards = draft.value.boards.filter(b => b.id !== boardId.value)
   boardId.value = boards.value[0]?.id || ''
 }
 // 切换模板时保留草稿，不能因控件 ID 碰巧相同而绑定到新模板。
 const cached = new WeakMap()
-function useTemplate(id, bindings) {
+function changeTemplate(select) {
+  if (board.value?.bindings?.length && !window.confirm('更换模板后，当前牌的原有绑定将不再使用。继续吗？')) {
+    select.value = layout.value.id
+    return
+  }
+  useTemplate(select.value)
+}
+function useTemplate(id) {
   const b = board.value
   if (b && b.templateId !== id) {
     if (!cached.has(b)) cached.set(b, new Map())
     const saved = cached.get(b)
     saved.set(layout.value, b.bindings)
     const dest = draft.value.templates.find(t => t.id === id)
-    const restored = bindings || saved.get(dest)
+    const restored = saved.get(dest)
     delete b.bindings
     if (restored?.length) b.bindings = restored
     b.templateId = id
   }
   freeTemplate.value = id
 }
-function newTemplate(seed, bindings) {
+function newTemplate(seed) {
   const id = nextId(draft.value.templates, 't')
   draft.value.templates.push({ ...(seed || { ...starterTemplates()[0], name: '新模板 ' + id, items: [] }), id })
-  useTemplate(id, bindings)
+  useTemplate(id)
 }
 function duplicate() {
-  newTemplate({ ...copy(layout.value), name: layout.value.name.slice(0, 44) + ' 副本' }, copy(board.value?.bindings || []))
+  newTemplate({ ...copy(layout.value), name: layout.value.name.slice(0, 44) + ' 副本' })
 }
 function removeTemplate(id) {
   if (uses(id) || draft.value.templates.length === 1) return
@@ -260,9 +283,10 @@ async function importLayout(e) {
   try {
     const raw = JSON.parse(await data.text())
     if (raw.templates?.length !== 1 || raw.boards?.length !== 0) throw new Error('请选择单个信息牌模板')
-    const seed = createBoard({ boards: [] }, target.value, raw.templates[0].id)
-    const doc = validateSigns({ templates: raw.templates, boards: [seed] }, props.targets)
-    newTemplate(doc.templates[0], doc.boards[0].bindings)
+    const doc = validateSigns(raw, [])
+    if (!layout.value.items.length && !props.doc.templates.some(t => t.id === layout.value.id)) {
+      Object.assign(layout.value, doc.templates[0], { id:layout.value.id })
+    } else newTemplate(doc.templates[0])
     error.value = ''
   } catch { error.value = '导入失败，请选择从设计器导出的单个模板 JSON。' }
   input.value = ''
@@ -287,6 +311,7 @@ function addItem(type, pos) {
   preview.value = false
 }
 function drop(e) {
+  if (!props.templateMode) return
   const type = e.dataTransfer.getData('text/plain')
   if (!Object.hasOwn(TYPES, type)) return
   const rect = frame.value.getBoundingClientRect()
@@ -300,10 +325,10 @@ function setGeometry(k, e) {
   e.target.value = item.value[k]
 }
 function removeItem() {
+  const count = draft.value.boards.filter(b => b.templateId === layout.value.id && bindingOf(b, item.value)).length
+  if (count && !window.confirm('删除此控件会同时移除 ' + count + ' 块牌上的对应绑定，是否继续？')) return
   for (const b of draft.value.boards) {
     if (b.templateId === layout.value.id) setBinding(b, selected.value, null)
-    const saved = cached.get(b)
-    if (saved?.get(layout.value)) saved.set(layout.value, saved.get(layout.value).filter(l => l.id !== selected.value))
   }
   layout.value.items = layout.value.items.filter(i => i.id !== selected.value)
   selected.value = ''
@@ -316,7 +341,7 @@ function reorder(front) {
   else items.unshift(i)
 }
 function keyDown(e) {
-  if (!item.value || preview.value || e.target.closest('input,select,textarea')) return
+  if (!props.templateMode || !item.value || preview.value || e.target.closest('input,select,textarea')) return
   if (e.key === 'Delete') removeItem()
   const delta = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key]
   if (!delta) return

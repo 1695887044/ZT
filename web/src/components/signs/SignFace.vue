@@ -1,7 +1,7 @@
 <template>
   <div class="sign-face" :style="faceStyle" @pointerdown.self="emit('select', '')">
     <div v-for="{ i, text, value, status, level } in cells" :key="i.id" :data-sign-item="i.id" :data-level="level" class="sign-cell"
-      :class="{ editable, selected: selected === i.id, rule: i.type === 'line', unavailable: status }"
+      :class="{ editable, selectable, selected: selected === i.id, rule: i.type === 'line', unavailable: status }"
       :style="cellStyle(i, level)" :title="status || (level ? LEVELS[level].name + ' · ' + text : editable ? TYPES[i.type] : text)" :aria-label="status || LEVELS[level]?.name"
       @pointerdown="start($event, i, false)" @pointermove="move" @lostpointercapture="drag = null">
       <div class="sign-value">
@@ -21,7 +21,7 @@ import { computed } from 'vue'
 import { TYPES, clamp, itemText, itemValue, lampState } from './signModel.js'
 import { useSignPlc } from './signPlc.js'
 import { LEVELS, itemLevel } from './signRules.js'
-const props = defineProps({ layout: Object, values: Object, editable: Boolean, selected: String, readAt: Function, active: { type: Boolean, default: true } })
+const props = defineProps({ layout: Object, values: Object, editable: Boolean, selectable:Boolean, selected: String, readAt: Function, active: { type: Boolean, default: true } })
 const read = useSignPlc(() => props.active && !props.readAt && props.layout.items.some(i => i.plc?.deviceId && i.plc.variable))
 const cells = computed(() => props.layout.items.map(i => {
   const reading = i.plc && props.active
@@ -46,6 +46,10 @@ function ratio(i, v) {
   return clamp(Number(v) * 100 / i.max, 0, 100)
 }
 function start(e, i, resize) {
+  if (props.selectable && e.button === 0) {
+    emit('select', i.id)
+    return
+  }
   if (!props.editable || e.button !== 0) return
   e.preventDefault()
   const node = e.currentTarget.closest('.sign-cell')
@@ -67,7 +71,8 @@ function move(e) {
 .sign-value{display:flex;align-items:center;justify-content:var(--justify);overflow:hidden;white-space:pre;height:100%;width:100%;gap:5px}
 .sign-content{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .sign-cell.editable{touch-action:none;cursor:move;outline:1px dashed #b8c9df3b}
-.sign-cell.editable:hover,.sign-cell.selected{outline:1px solid #6db5ff;z-index:1}
+.sign-cell.selectable{cursor:pointer}
+.sign-cell.selectable:hover,.sign-cell.editable:hover,.sign-cell.selected{outline:1px solid #6db5ff;z-index:1}
 .sign-grip{position:absolute;background:#fff;border:2px solid #2574eb;width:11px;height:11px;right:-6px;bottom:-6px;cursor:nwse-resize;touch-action:none;border-radius:2px}
 .sign-rule{height:100%;width:100%;background:currentColor}
 .sign-bar{display:block;height:58%;border-radius:4px;overflow:hidden;background:#8493a444;width:100%}

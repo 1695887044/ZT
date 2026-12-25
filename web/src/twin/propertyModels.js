@@ -1,3 +1,4 @@
+import { readVisual } from './modelVisual.js'
 // 只有属性定义可共享。绑定仍以目标、物理型号和字段三元组单独保存。
 export const PROPERTY_TYPES = ['BOOL', 'INT', 'DINT', 'REAL', 'LREAL', 'STRING']
 const text = (value, max, required = false) => {
@@ -76,11 +77,14 @@ export function propertyDraft(config, target) {
   const {models=[],instances=[]} = config?.properties || {}
   const item = instances.find(r=>r.id===target.id && r.partId===target.partId)
   return {base:baseFields(target), model:readFields(models.find(r=>r.partId===target.partId)?.fields || []),
-    instance:readFields(item?.fields || []), name:item?.name || ''}
+    instance:readFields(item?.fields || []), name:item?.name || '',
+    ...(item?.visual && {visual:JSON.parse(JSON.stringify(item.visual))})}
 }
 export function propertyTemplate(draft,target,name) {
+  const fields=readFields([...draft.model,...draft.instance],baseFields(target))
+  const visual=readVisual(draft.visual,target.partId,fields)
   return {kind:'rgv-property-model',format:1,partId:target.partId,name:text(name,60,true),
-    fields:readFields([...draft.model,...draft.instance],baseFields(target))}
+    fields,...(visual && {visual})}
 }
 export function applyTemplate(draft,target,file) {
   assert(file?.kind==='rgv-property-model' && file.format===1,'请选择属性型号文件（版本 1）')
@@ -93,7 +97,8 @@ export function applyTemplate(draft,target,file) {
     if (!prev) instance.push(f)
     else assert(JSON.stringify(prev)===JSON.stringify(f),'属性定义冲突：'+f.key)
   }
-  return {...draft,instance,name:text(file.name,60,true)}
+  const visual=readVisual(file.visual,target.partId,fields)
+  return {...draft,instance,name:text(file.name,60,true),...(visual && {visual})}
 }
 export function acceptsPropertyTarget(id,partId) {
   const prefix = partId.startsWith('rgv-') ? 'vehicle:' : partId.startsWith('track-') ? 'module:' :
@@ -112,7 +117,9 @@ export function readProperties(data, fieldsFor = () => []) {
     seen.add(key)
     const inherited=[...fieldsFor(partId)]
     if (instance) inherited.push(...(models.find(m=>m.partId===partId)?.fields || []))
-    return {partId,...(instance && {id,name:text(row.name ?? '',60)}),fields:readFields(row.fields,inherited)}
+    const fields=readFields(row.fields,inherited)
+    const visual=instance && readVisual(row.visual,partId,[...(models.find(m=>m.partId===partId)?.fields || []),...fields])
+    return {partId,...(instance && {id,name:text(row.name ?? '',60)}),fields,...(visual && {visual})}
   }
   const models=data.models.map(row=>read(row,false))
   return {version:1,models,instances:data.instances.map(row=>read(row,true))}
@@ -160,7 +167,7 @@ export function withPropertyDraft(config,target,draft) {
   const models=old.models.filter(m=>m.partId!==partId)
   const instances=old.instances.filter(r=>r.id!==id || r.partId!==partId)
   if (model.length) models.push({partId,fields:model})
-  if (instance.length || draft.name) instances.push({partId,id,name:draft.name || '',fields:instance})
+  if (instance.length || draft.name || draft.visual) instances.push({partId,id,name:draft.name || '',fields:instance,...(draft.visual && {visual:draft.visual})})
   return replaceProperties(config,{version:1,models:models.sort((a,b)=>a.partId.localeCompare(b.partId)),instances})
 }
 export function replaceProperties(config,data) {

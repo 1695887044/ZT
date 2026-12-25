@@ -110,6 +110,8 @@ try {
   const crowded = structuredClone(map)
   const rack = crowded.lines[1]
   rack.vehicles.push(...Array.from({ length: 30 }, (_, i) => ({ id: 'X-' + i, driveType: 'pin-rack' })))
+  page.once('dialog', d => d.type() === 'confirm' && d.message().includes('「导入地图 JSON」会替换当前地图')
+    ? d.accept() : d.dismiss())
   await importMap(crowded)
   await button('试运行当前拼装')
   await page.locator('[data-running-lines="1"][data-running-cars="2"]').waitFor()

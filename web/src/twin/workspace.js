@@ -20,8 +20,8 @@ export const twin = {
       id: 'twin-config', label: '方案配置',
       pages: [
         planPage('vehicles', '小车管理', 'M3 6h12v11H3z M15 10h4l2 3v4h-6 M6 17a2 2 0 1 0 4 0 M16 17a2 2 0 1 0 4 0'),
-        planPage('signs', '信息牌管理', 'M3 4h18v13H3z M12 17v4 M8 21h8 M7 8h10 M7 12h6'),
-        planPage('marks', '车身标识', 'M3 5h18v14H3z M6 15l4-5 4 5 2-2 2 2 M16 9h1')
+        planPage('signs', '信息牌模板', 'M3 4h18v13H3z M12 17v4 M8 21h8 M7 8h10 M7 12h6'),
+        planPage('marks', '车身标识模板', 'M3 5h18v14H3z M6 15l4-5 4 5 2-2 2 2 M16 9h1')
       ]
     },
     {

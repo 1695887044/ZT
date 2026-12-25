@@ -1,13 +1,14 @@
 import { extendTarget, propertyTarget } from '../twin/propertyModels.js'
 import { readDocument } from '../twin/designDocument.js'
-import { lineVehicles, vehicleIds, vehiclePart } from '../components/track-models/lineConfig.js'
+import { lineVehicles, vehicleIds, vehiclePart, vehicleIssue } from '../components/track-models/lineConfig.js'
 import { planLineRuns } from '../components/track-models/lineRoutes.js'
 import { mountFaces } from '../components/track-models/vehicleMounts.js'
-import { motionFields } from '../motion/registry.js'
-import { signTargets } from '../components/signs/signModel.js'
+import { motionFields, motionRegistry, materialField } from '../motion/registry.js'
+import { keepTargets, signTargets } from '../components/signs/signModel.js'
 import { loadTargets, retainedMounts } from '../components/signs/signRegistry.js'
 import { restoreVehicleMounts, mapVehicles } from '../components/payloads/mountSettings.js'
 import { getPayloadDef } from '../components/track-models/payloadRegistry.js'
+import { routeInputs } from './routeInputs.js'
 
 const BOARD_TYPES = new Set(['field', 'number', 'lamp', 'bar', 'enum'])
 const STATIC_SOURCES = new Set(['name', 'id', 'lineId', 'side', 'host', 'partId'])
@@ -17,6 +18,18 @@ const GENERIC_SOURCE_TYPES = Object.freeze({
   side: 'STRING', host: 'STRING', value: 'LREAL', reading: 'STRING', partId: 'STRING'
 })
 const DRIVER_TYPES = Object.freeze({ rfid: 'UDINT', anchor: 'STRING', flag: 'BOOL', axis: 'LREAL', number: 'LREAL' })
+import { planSigns } from '../components/signs/planSigns.js'
+import { readEquipment } from '../equipment/model.js'
+import { validateMarks } from '../components/signs/bodyMarks.js'
+import { validateSigns } from '../components/signs/signDocument.js'
+import { SINGLE_MODE_LINE_LAYOUT, SINGLE_MODE_LINE_STATIONS } from '../components/track-models/singleModeLineLayout.js'
+import { buildRouteFromMap, createSingleModeLineMap } from '../components/track-models/trackRegistry.js'
+import { equipmentTargets } from '../equipment/signs.js'
+import { makePayload } from '../equipment/runtime.mjs'
+import { describePlugin, fitsPlugin } from '../components/payloads/pluginHost.js'
+import xyzStagePlugin from '../../../deploy/payloads/xyz-stage.payload.js'
+import sideLiftPlugin from '../../../deploy/payloads/side-lift.payload.js'
+const bundled = [xyzStagePlugin,sideLiftPlugin].map(describePlugin)
 
 const copy = value => JSON.parse(JSON.stringify(value))
 const check = (ok, message) => { if (!ok) throw new Error(message) }
@@ -37,8 +50,7 @@ function driverType(field) {
   if (field?.type === 'boolean') return 'BOOL'
   if (field?.type === 'number') return 'LREAL'
   const type = DRIVER_TYPES[field?.driver]
-  check(type, `字段 ${field?.key || '未知'} 的变量类型尚未定义（${field?.driver || '无驱动类型'}）。`)
-  return type
+  return type || 'STRING'
 }
 
 function sourceType(target, source, item) {
@@ -55,33 +67,131 @@ function makeVariableId(targetKey, fieldKey) {
   return `${targetKey}/${fieldKey}`
 }
 
-function variableRows(document) {
+function variableRows(document, plugins, gear) {
   const lines = document.lines
   const cars = vehicleIds(lines)
   const mounts = restoreVehicleMounts(document.payloads, mapVehicles(lines)).map(({ bindings, ...row }) => row)
-  const activeTargets = signTargets(document.instances, cars, lines)
-  for (const row of mounts) {
-    if (row.payloadId === 'none') continue
-    check(getPayloadDef(row.payloadId), `负载 ${row.payloadId} 尚无自包含导出资源，请先补齐此负载的离线导出支持。`)
-    const face = mountFaces(row.modelId).find(f => f.plateId === row.plateId && f.faceId === row.faceId)
-    activeTargets.push(...loadTargets(row.vehicleId, face, row.payloadId, null))
-  }
-  const keys = new Set(activeTargets.map(t => t.key))
-  const targets = [...activeTargets, ...retainedMounts(document.signs.boards, lines, cars)
-    .filter(t => !keys.has(t.key)).map(t => ({ ...t, dormant: true }))]
-  const targetsByKey = new Map(targets.map(target => [target.key, target]))
-  const definitions = new Map(), propertyKeys = new Map()
-  for (const target of activeTargets) {
-    const owner = propertyTarget(target)
-    if (!owner) continue
-    propertyKeys.set(JSON.stringify([owner.id,owner.partId]),target.key)
-    definitions.set(target.key,extendTarget(document.motion,{...owner,fields:[]}).fields)
-  }
-  const slots = new Map()
-  const uses = new Map()
-  const plans = planLineRuns(document.instances, lines, document.vehicleLinks)
+  const definitions = new Map(), propertyKeys = new Map(), visuals = [], models = []
+  const {slots,uses} = gear || {slots:new Map(),uses:new Map()}
+  const plans = gear ? [{line:lines[0], items:document.instances, route:gear.route}] :
+    planLineRuns(document.instances, lines, document.vehicleLinks)
+  const routes = plans.map(p => routeInputs(p, gear?.stations))
   const planByLine = new Map(plans.map(plan => [plan.line.id, plan]))
   const routeByLine = new Map(plans.map(plan => [plan.line.id, plan.route]))
+  const devices = document.equipment?.items || []
+  const signs = planSigns(document.signs, document.equipment?.signs)
+  const attached = new Map()
+  const signModules = gear ? document.instances.map(m=>({...m,plateId:'pin-rack'})) : document.instances
+  const activeTargets = signTargets(signModules, cars, lines)
+  if (gear) activeTargets.push(...gear.stations.map(s=>({...s,station:s.name,mode:'timed',moving:false,caption:s.name})))
+  const defs = new Map(), usedPlugins = new Map(), deviceAliases = new Map()
+  const installed = new Map([...bundled, ...plugins].map(def => [def.id,def]))
+  const payloadFields = new Map()
+  for (const row of mounts) {
+    if (row.payloadId === 'none') continue
+    const face = mountFaces(row.modelId).find(f => f.plateId === row.plateId && f.faceId === row.faceId)
+    const load = devices.find(d => d.kind==='load' && d.model.id===row.payloadId)?.model
+    let def = installed.get(row.payloadId)
+    if (load) {
+      def = { ...describePlugin(makePayload(load)), host:load.host }
+      def.fields = def.fields.filter(f=>f.key!=='cycleDemo')
+      defs.set(load.id,{ id:load.id,name:load.name,host:load.host,fields:def.fields,doc:load })
+    } else if (def && !bundled.some(b=>b.id===def.id)) {
+      const {id,name,anchor,fields,mechanisms,hostIds}=def
+      usedPlugins.set(id, {id,name,anchor,fields,mechanisms,hostIds})
+    }
+    check(def || getPayloadDef(row.payloadId), row.vehicleId+' 缺少负载模型 '+row.payloadId+'，请安装插件或重新选择负载。')
+    check(!def || fitsPlugin(face,def), row.vehicleId+' 的安装面与 '+row.payloadId+' 不匹配。')
+    const targets = loadTargets(row.vehicleId, face, row.payloadId, def, load?.joints)
+    check(targets.length, row.vehicleId+' 的负载缺少有效安装面。')
+    activeTargets.push(...targets)
+    const root=targets[0].key
+    if (def) payloadFields.set(root, [...def.fields.filter(f=>f.key!=='cargo'), materialField])
+    if (load) {
+      if (!attached.has(load.id)) attached.set(load.id,[])
+      attached.get(load.id).push(root)
+    }
+  }
+  // 设备设计器的牌面和属性跟随装车实例。复制到多辆车时各自独立。
+  const deviceRows=[]
+  const boardIds=new Set(signs.boards.map(b=>b.id))
+  const templateBoards = signs.boards
+  const mappedBoards = new Map()
+  for (const item of devices) {
+    const {model,kind} = item
+    const group = equipmentTargets([item])
+    const mountsForDevice=attached.get(model.id) || []
+    if (!mountsForDevice.length) {
+      if (kind==='load' && !signs.boards.some(b=>group.some(t=>t.key===b.target)) &&
+        !document.motion?.properties?.instances.some(t=>t.id===group[0].key)) continue
+      deviceRows.push(item)
+      activeTargets.push(...group)
+      continue
+    }
+    for (const root of mountsForDevice) {
+      deviceAliases.set(root,group[0])
+      for (const t of group) {
+        const key = t.owner ? 'sub:'+JSON.stringify([root,t.subId]) : root
+        if (!activeTargets.some(target=>target.key===key)) {
+          activeTargets.push({...t,key,owner:root,mountedOn:root})
+        }
+        if (!mappedBoards.has(t.key)) mappedBoards.set(t.key,[])
+        mappedBoards.get(t.key).push(key)
+      }
+    }
+  }
+  signs.boards = templateBoards.flatMap(board => {
+    const keys=mappedBoards.get(board.target)
+    if (!keys) return [board]
+    return keys.map((target,i)=>{
+      let id=board.id
+      if (i) {
+        id='mounted-'+hash(JSON.stringify([board.id,target]))
+        while(boardIds.has(id)) id+='x'
+        boardIds.add(id)
+      }
+      return {...board,id,target}
+    })
+  })
+  const targets = activeTargets
+  const targetsByKey = new Map(targets.map(target => [target.key, target]))
+  const exportWarnings = plans.filter(p=>!p.route || p.state==='局部闭环').map(p=>
+    p.line.name+'：'+p.state+'。'+(p.route?'车辆只沿已连通的闭环移动。':'该线仅显示轨道，请检查端口和轨长。'))
+  const instances = document.motion?.properties?.instances || []
+  for (const target of activeTargets) {
+    // 专用演示只复用实际装载的机构，不能因车号相同而带入当前地图的车型和属性。
+    if (gear && !target.payloadId) continue
+    const owner = propertyTarget(target)
+    if (!owner) continue
+    const owners=gear ? [] : [owner]
+    if (deviceAliases.has(target.key)) owners.push(propertyTarget(deviceAliases.get(target.key)))
+    const fields=[]
+    for (const obj of owners) {
+      const ref=JSON.stringify([obj.id,obj.partId])
+      if (!propertyKeys.has(ref)) propertyKeys.set(ref,[])
+      propertyKeys.get(ref).push(target.key)
+      const instance=instances.find(r=>r.id===obj.id && r.partId===obj.partId)
+      const extras=extendTarget(document.motion,{...obj,fields:[]}).fields
+      for (const f of extras) {
+        const previous=fields.find(row=>row.key===f.key)
+        if (previous) {
+          check(!f.custom || ['iecType','unit','initial','min','max','label'].every(k=>previous[k]===f[k]),
+            target.name+' 的设备属性与负载属性冲突，请核对 '+f.key)
+          continue
+        }
+        fields.push({...f,scope:!f.custom?'通用属性':instance?.fields.some(row=>'custom_'+row.key===f.key)?'非标定制属性':'型号属性',
+          modelName:instance?.name || target.name})
+      }
+      if (instance?.visual) {
+        const {model,axes}=instance.visual
+        const data=JSON.stringify(model)
+        let index=models.findIndex(m=>m.id===model.id && JSON.stringify(m)===data)
+        if (index<0) index=models.push(model)-1
+        visuals.push({target:target.key,index,axes,name:instance.name || model.name})
+      }
+    }
+    definitions.set(target.key,fields)
+  }
 
   function routeOrigin(route) {
     if (!route) return null
@@ -113,29 +223,42 @@ function variableRows(document) {
     return id
   }
 
-  // Include motion-affecting fields for entities in the exported project (skip static map install IDs).
+  // 每个可映射属性按实体只声明一次。子机构与信息牌共享宿主的运动槽位。
   for (const target of targets) {
-    if (target.dormant) continue
+    if (target.owner || (gear && !target.payloadId)) continue
     for (const f of definitions.get(target.key) || []) {
-      if (f.custom) add(makeVariableId(target.key,f.key), f.label, f.iecType, f.unit, target.name+' · '+f.label, '扩展属性')
+      const {scope,group,initial,min,max,modelName}=f
+      const id=add(makeVariableId(target.key,f.key), f.label, f.iecType, f.unit, target.name+' · '+f.label, scope)
+      Object.assign(slots.get(id), {scope,group,initial,min,max,modelName,fieldKey:f.custom?f.key.slice(7):f.key})
     }
-    let fields
-    try { fields = motionFields(target.partId) } catch { fields = [] }
+    let fields = payloadFields.get(target.key) || []
+    if (target.equipmentId) {
+      const item=devices.find(row=>row.model.id===target.equipmentId)
+      fields=Object.entries(target.fields).map(([key,label])=>{
+        const j=item.model.joints.find(j=>j.id===key)
+        return {key,label,unit:j ? (j.kind==='slide'?'mm':'°') : ({speed:'mm/s',mass:'kg'}[key] || ''),
+          iecType:({station:'STRING',count:'DINT',slot:'STRING',held:'STRING'})[key] || 'LREAL'}
+      })
+    } else if (Object.hasOwn(motionRegistry,target.partId)) fields=motionFields(target.partId)
     for (const field of fields) {
       if (field.driver === 'anchor') continue
       const key = target.moving && field.key === 'tag' ? 'currentRfid' : field.key
-      add(makeVariableId(target.key, key), field.label, driverType(field), field.unit, `${target.name} · ${field.label}`)
+      const id=add(makeVariableId(target.key,key), field.label, driverType(field), field.unit, target.name+' · '+field.label)
+      const joint=defs.get(target.payloadId)?.doc.joints.find(j=>j.id===key)
+      Object.assign(slots.get(id),{ scope:'型号属性',fieldKey:key,modelName:target.name,...(joint && {min:joint.lo,max:joint.hi}) })
     }
     if (target.key.startsWith('module:') && fields.some(field => field.driver === 'axis' || field.key === 'roll')) {
       add(makeVariableId(target.key, 'animationProgress'), '动画行程比例', 'LREAL', '0..1',
-        `${target.name} 的前端归一化运动位置；0 为原位，1 为目标位。`)
+        target.name+' 的前端归一化运动位置，0 为原位，1 为目标位。')
     }
   }
 
   // Position is the renderer's stable motion input. Current RFID remains a separate
   // semantic field for station/status boards and can also be used by the PLC project.
-  for (const line of lines) for (const car of lineVehicles(line)) {
-    const id = `vehicle:${car.id}`
+  if (!gear) for (const line of lines) for (const car of lineVehicles(line)) {
+    const issue = vehicleIssue(car,line.plateId,document.vehicleLinks)
+    check(!issue, car.id+' 无法运行，'+issue)
+    const id = 'vehicle:'+car.id
     add(makeVariableId(id, 'routePositionMm'), '路线位置', 'LREAL', 'mm', `${car.id} 沿所属线路的累计里程；零点和方向见导出说明。`,
       '3D 动画', routeByLine.get(line.id) != null)
     add(makeVariableId(id, 'speedMmPerSec'), '运行速度', 'LREAL', 'mm/s', `${car.id} 运行速度，正负号表示线路方向。`)
@@ -148,53 +271,47 @@ function variableRows(document) {
   // protocol IDs, point names, bit addresses, or credentials into the export.
   const motion = []
   for (const [rawKey, binding] of Object.entries(document.motion?.bindings || {})) {
-    let tuple
-    try { tuple = JSON.parse(rawKey) } catch { throw new Error('运行属性引用无法解析，暂不能导出。') }
-    check(Array.isArray(tuple) && tuple.length === 3, '运行属性引用格式无效。')
-    const [target, partId, fieldKey] = tuple
-    const mapped = propertyKeys.get(JSON.stringify([target,partId]))
-    const targetInfo = targetsByKey.get(mapped || target)
-    const declared = extendTarget(document.motion,{id:target,partId,fields:[]}).fields.find(f=>f.key===fieldKey)
-    if (declared && !mapped && !target.startsWith('equipment:')) continue
-    const field = declared || motionFields(partId).find(row => row.key === fieldKey)
-    check(field, `运行属性 ${target}/${fieldKey} 未在部件目录中声明。`)
-    if (declared) {
-      add(makeVariableId(mapped || target,fieldKey), field.label, field.iecType, field.unit, target+' · '+field.label, '运行属性')
-      continue
+    const [target,partId,fieldKey] = JSON.parse(rawKey)
+    for (const key of propertyKeys.get(JSON.stringify([target,partId])) || []) {
+      const slotId = makeVariableId(key, fieldKey === 'tag' && key.startsWith('vehicle:') ? 'currentRfid' : fieldKey)
+      if (!slots.has(slotId)) continue
+      uses.get(slotId).add('运行属性')
+      const config = { slotId, target:key, fieldKey, mode: binding.mode }
+      for (const k of ['min','max','outSec','backSec']) if (Number.isFinite(binding[k])) config[k] = binding[k]
+      motion.push(config)
     }
-    const slotId = makeVariableId(target, fieldKey === 'tag' && target.startsWith('vehicle:') ? 'currentRfid' : fieldKey)
-    const config = { slotId, target, fieldKey, mode: binding.mode }
-    for (const key of ['min', 'max', 'outSec', 'backSec']) if (Number.isFinite(binding[key])) config[key] = binding[key]
-    motion.push(config)
-    add(slotId, targetInfo?.name ? `${targetInfo.name} · ${field.label}` : field.label,
-      driverType(field), field.unit, `${target} · ${field.label}`, '运行属性')
   }
-
-  const templates = new Map(document.signs.templates.map(template => [template.id, template]))
-  const boards = document.signs.boards.map(board => {
+  const templates = new Map(signs.templates.map(template => [template.id, template]))
+  const boards = signs.boards.filter(board => {
     const template = templates.get(board.templateId)
     const target = targetsByKey.get(board.target)
-    check(template && target, `信息板 ${board.id} 的模板或对象不存在。`)
+    if (!template || !target) { exportWarnings.push(`信息板 ${board.id} 引用的模板或对象不存在，已跳过。`); return false }
+    return true
+  }).map(board => {
+    const template = templates.get(board.templateId)
+    const target = targetsByKey.get(board.target)
     const boundByItem = new Map((board.bindings || []).map(binding => [binding.id, binding]))
     const items = template.items.map(item => {
       if (!BOARD_TYPES.has(item.type)) return { ...copy(item), variableId: null }
       const binding = boundByItem.get(item.id)
       const source = binding?.source || item.source
-      const mustExport = !!(item.slot || binding || !STATIC_SOURCES.has(source))
-      // 不同自定义绑定不能因模板默认 source 相同而合并。同一来源仍共享中性槽位。
-      const fieldKey = target.moving && source === 'tag' ? 'currentRfid' : source
-      const variableKey = binding?.plc ? makeVariableId(board.target, `slot_${hash(JSON.stringify(binding.plc))}`)
-        : item.slot && !binding ? `${board.target}/slot_${template.id}_${item.id}`
-        : makeVariableId(board.target, fieldKey)
-      const declared = !binding?.plc && (!item.slot || binding) && definitions.get(board.target)?.find(f=>f.key===source)
-      const staleCustom = !binding?.plc && source?.startsWith('custom_') && !declared && (!item.slot || binding)
-      const variableId = mustExport && !staleCustom
+      const slot = binding?.plc || (item.slot && !binding)
+      const joint = target.owner && source==='value' && target.field && slots.has(makeVariableId(target.owner,target.field))
+      const fieldKey = joint ? target.field : target.moving && source === 'tag' ? 'currentRfid' : source
+      const key = !slot && target.owner && slots.has(makeVariableId(target.owner,fieldKey)) ? target.owner : board.target
+      const variableKey = binding?.plc ? makeVariableId(board.target, 'slot_'+hash(JSON.stringify(binding.plc)))
+        : slot ? makeVariableId(board.target, 'slot_'+hash(JSON.stringify([template.id,item.id])))
+        : makeVariableId(key,fieldKey)
+      const existing = slots.get(variableKey)
+      check(slot || !source.startsWith('custom_') || existing, target.name+' 信息板 '+board.id+' 引用了已删除属性 '+source+'，请重新绑定。')
+      const variableId = slot || !STATIC_SOURCES.has(source)
         ? add(variableKey, item.text || target.fields?.[source] || source,
-          declared?.iecType || sourceType(target, source, item), declared ? declared.unit : binding?.unit ?? item.unit,
-          `${target.caption || target.name} · ${item.text || source}`, `信息板 ${board.id}`)
+          existing?.iecType || (binding?.plc?.bit!=null ? 'BOOL' : sourceType(target, slot?'':source, item)),
+          existing ? existing.unit : binding?.unit ?? item.unit,
+          (target.caption || target.name)+' · '+(item.text || source), '信息板 '+board.id)
         : null
       return {
-        ...copy(item), variableId, ...(staleCustom ? { source: 'name', variableId: null } : {}),
+        ...copy(item), variableId,
         // Display configuration is retained; concrete PLC references are intentionally omitted.
         binding: binding ? { ...(binding.source ? { source: binding.source } : {}),
           ...(binding.unit !== undefined ? { unit: binding.unit } : {}),
@@ -211,18 +328,21 @@ function variableRows(document) {
 
   const rows = [...slots.values()].map(row => ({ ...row, baseName: legalName(row.id) }))
   const baseCounts = new Map()
-  for (const row of rows) baseCounts.set(row.baseName, (baseCounts.get(row.baseName) || 0) + 1)
+  for (const row of rows) baseCounts.set(row.baseName.toLowerCase(), (baseCounts.get(row.baseName.toLowerCase()) || 0) + 1)
+  const usedNames=new Set()
   const namedRows = rows.map(({ baseName, ...row }) => {
-    const variableName = baseCounts.get(baseName) > 1
-      ? `${baseName.slice(0, 50)}_${hash(row.id)}`
+    let variableName = baseCounts.get(baseName.toLowerCase()) > 1
+      ? `${baseName.slice(0, 50).replace(/_+$/,'')}_${hash(row.id)}`
       : baseName
+    for (let i=1;usedNames.has(variableName.toLowerCase());i++) variableName=baseName.slice(0,48)+'_'+hash(row.id+'#'+i)
+    usedNames.add(variableName.toLowerCase())
     return { ...row, variableName, callback: 'set_' + variableName,
       direction: 'PLC → WebVisu（只读）', required: !!row.required,
       usedBy: [...(uses.get(row.id) || [])].sort().join('；'),
-      defaultValue: row.iecType === 'BOOL' ? 'FALSE' : row.iecType === 'STRING' ? '' : '0.0' }
+      defaultValue: row.defaultValue ?? (row.iecType === 'BOOL' ? 'FALSE' : row.iecType === 'STRING' ? '' : '0.0') }
   }).sort((a, b) => a.id.localeCompare(b.id, 'en'))
 
-  const vehicleRows = lines.flatMap(line => lineVehicles(line).map(car => ({
+  const vehicleRows = gear?.vehicleRows || lines.flatMap(line => lineVehicles(line).map(car => ({
     id: car.id, lineId: line.id, lineName: line.name, plateId: line.plateId,
     partId: vehiclePart(car, line.plateId).id,
     routeKind: routeByLine.get(line.id)?.rack ? 'straight-shuttle' : routeByLine.get(line.id) ? 'closed-loop' : null,
@@ -232,33 +352,37 @@ function variableRows(document) {
     routeState: planByLine.get(line.id)?.state || '未知'
   })))
 
-  return { variables: namedRows, boards, motion, vehicles: vehicleRows, targets, mounts }
+  return { variables: namedRows, boards, motion, routes, vehicles: vehicleRows, targets, mounts, defs:[...defs.values()], plugins:[...usedPlugins.values()], visuals, models, deviceRows, exportWarnings }
 }
 
+// 每次打包使用四段数字。毫秒分段均在 16 位范围，避免同日反复安装命中旧控件。
+let previousVersionTime = 0
 export function nextControlVersion() {
-  // CODESYS treats (company, name, version) as the install key and does not overwrite an existing version.
-  // Use year/month/day-revision so each export installs cleanly; callers may override via options.version.
-  const now = new Date()
-  const y = String(now.getFullYear()).slice(-2)
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `1.${y}${m}${d}.0`
+  const now = previousVersionTime = Math.max(Date.now(),previousVersionTime+1)
+  return [1,Math.floor(now / 86400000),Math.floor(now % 86400000 / 2000),now % 2000].join('.')
 }
 
-export function createWebVisuExport({ name = 'RGV WebVisu', document: rawDocument, version }) {
+export function createWebVisuExport({ name = 'RGV WebVisu', document: rawDocument, plugins = [], version }) {
   check(rawDocument && typeof rawDocument === 'object', '没有可导出的方案数据。')
   const document = readDocument(rawDocument)
   // readDocument 已复制线路。离线控件只接收语义槽位，不能携带采集项目中的设备键。
   for (const line of document.lines) for (const car of lineVehicles(line)) delete car.liveSource
-  const generated = variableRows(document)
+  return assembleExport(document,name,version,plugins)
+}
+
+function assembleExport(document,name,version,plugins,gear) {
+  const generated = variableRows(document,plugins,gear)
   const boardReferences = generated.boards.flatMap(board => board.template.items
     .filter(item => item.variableId).map(item => ({ boardId: board.id, target: board.target,
       itemId: item.id, variableId: item.variableId })))
   const scene = {
     map: { modules: copy(document.instances), lines: copy(document.lines),
       ...(document.vehicleLinks ? { vehicleLinks: copy(document.vehicleLinks) } : {}) },
+    ...(gear && {gearLine:gear.layout}),
+    routes: generated.routes,
     vehicles: generated.vehicles,
-    payloads: { selected: copy(document.payloads.selected || {}), mounts: generated.mounts },
+    payloads: { selected:Object.fromEntries(generated.mounts.map(m=>[m.vehicleId,m.payloadId])), mounts:generated.mounts, defs:generated.defs, plugins:generated.plugins },
+    visuals: generated.visuals, models: generated.models, equipment:generated.deviceRows,
     targets: copy(generated.targets),
     bodyMarks: document.signs.bodyMarks ? copy(document.signs.bodyMarks) : null,
     boards: generated.boards,
@@ -267,21 +391,27 @@ export function createWebVisuExport({ name = 'RGV WebVisu', document: rawDocumen
   }
   return { format: 'rgv-webvisu-export', version: 1, controlVersion: version || nextControlVersion(), name: String(name).slice(0, 80),
     coordinates: { unit: 'mm', x: 'east', y: 'up', z: 'south', heading: 'radians about +Y' },
-    scene, variables: generated.variables }
+    scene, warnings:generated.exportWarnings, variables: generated.variables }
 }
 
 
 
-// 11 辆齿轮车 · 双直轨往返（内置单模线）的离线导出。
-// 该方案来自 SingleModeLineView 的固定布局：两段长轨 + 两端端头切轨，10 个工位，11 辆车。
-import { SINGLE_MODE_LINE_LAYOUT, SINGLE_MODE_LINE_STATIONS } from '../components/track-models/singleModeLineLayout.js'
-import { createSingleModeLineMap } from '../components/track-models/trackRegistry.js'
+// 专用齿轮线仅沿用已确认的演示布局，不改变通用地图的板型适配规则。
+export function gearLineMap() {
+  const vehicles=Array.from({length:SINGLE_MODE_LINE_LAYOUT.vehicleCount},(_,i)=>({
+    id:'RGV-'+String(i+1).padStart(2,'0'),partId:'rgv-pin-rack',driveType:'pin-rack'
+  }))
+  return {lines:[{id:'L01',name:'齿轮线 · 双直轨往返',plateId:'pin-rack',vehicles}],
+    modules:createSingleModeLineMap().map(m=>({...m,lineId:'L01',gearLine:true}))}
+}
 
-export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往返', version } = {}) {
+export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往返', version, selected={}, equipment, motion, plugins=[], signs, bodyMarks } = {}) {
   const layout = SINGLE_MODE_LINE_LAYOUT
-  const vehicles = Array.from({ length: layout.vehicleCount }, (_, i) => 'RGV-' + String(i + 1).padStart(2, '0'))
-  const modules = createSingleModeLineMap().map(m => ({ ...m, lineId: 'L01', gearLine: true }))
-  const stations = SINGLE_MODE_LINE_STATIONS.map(s => ({ key: 'work:' + s.index, id: s.id, index: s.index, name: s.label, x: s.x, z: s.z }))
+  const {modules,lines}=gearLineMap()
+  const vehicles=vehicleIds(lines)
+  const route=buildRouteFromMap(modules)
+  check(route && route.jumps.length===2,'齿轮线演示路线不完整')
+  const stations = SINGLE_MODE_LINE_STATIONS.map(s => ({ key: 'work:' + s.index, id: s.id, index: s.index, name: s.label, x: s.x, z: s.z, routeS: s.routeS }))
   const slots = new Map(), uses = new Map()
   function add(id, label, iecType, unit, description, use, required = false, defaultValue) {
     const prev = slots.get(id)
@@ -294,13 +424,13 @@ export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往�
     return id
   }
   const vehicleRows = vehicles.map((id, i) => {
-    add('vehicle:' + id + '/routePositionMm', '路线里程', 'LREAL', 'mm', id + ' 沿闭环路线的累计里程（0..' + 15420 + ' mm）', '3D 动画', true, '0.0')
+    add('vehicle:' + id + '/routePositionMm', '路线里程', 'LREAL', 'mm', id + ' 沿闭环路线的累计里程（0..' + route.length + ' mm）', '3D 动画', true, '0.0')
     add('vehicle:' + id + '/currentRfid', '当前 RFID', 'UDINT', '', id + ' 当前读到的 32 位 RFID 卡号（十进制，内部按 8 位十六进制显示）', '3D 动画', false, '0')
     add('vehicle:' + id + '/state', '运行状态', 'STRING', '', id + ' 状态文字（沿轨行驶 / 载车横移中 / 排队让行）', '3D 动画', false, '')
     add('vehicle:' + id + '/progress', '环线进度', 'LREAL', '%', id + ' 环线进度 0..100', '3D 动画', false, '0.0')
     add('vehicle:' + id + '/cargo', '载货', 'BOOL', '', id + ' 是否显示货件', '3D 动画', false, 'FALSE')
     return { id, lineId: 'L01', lineName: layout.name || '齿轮线 · 双直轨往返', plateId: 'pin-rack', partId: 'rgv-pin-rack',
-      routeKind: 'gear-line', routeLengthMm: 15420, routeOrigin: { x: layout.longRailStartX, y: 0, z: layout.upperRailZ }, routeHeadingRad: Math.PI / 2, routeState: '闭环' }
+      routeKind: 'gear-line', routeLengthMm: route.length, routeOrigin: { x: layout.longRailStartX, y: 0, z: layout.upperRailZ }, routeHeadingRad: Math.PI / 2, routeState: '闭环' }
   })
   for (const m of modules) {
     add('module:' + m.id + '/animationProgress', '切轨横移进度', 'LREAL', '0..1', (m.name || m.id) + ' 横移进度 0=1号位,1=2号位', '3D 动画', false, '0.0')
@@ -311,12 +441,6 @@ export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往�
     add(s.key + '/state', '工位状态', 'STRING', '', s.name + ' 状态（待命 / 呼叫中 / 已响应）', '信息板 工位', false, '')
     add(s.key + '/value', '工位位置', 'LREAL', 'mm', s.name + ' X 坐标', '信息板 工位', false, '0.0')
   }
-  const rows = [...slots.values()].map(row => {
-    const baseName = legalName(row.id)
-    return { ...row, baseName, variableName: baseName, callback: 'set_' + baseName,
-      direction: 'PLC → WebVisu（只读）', required: !!row.required, usedBy: [...(uses.get(row.id) || [])].sort().join('；'),
-      defaultValue: row.defaultValue ?? (row.iecType === 'BOOL' ? 'FALSE' : row.iecType === 'STRING' ? '' : '0.0') }
-  })
   const carItems = [
     { id: 'c1', type: 'field', x: 12, y: 8, w: 200, h: 22, text: '', source: 'name', color: '#81caff', font: 16, bold: true, align: 'left', unit: '', decimals: 0, choices: '', max: 100 },
     { id: 'c2', type: 'line', x: 12, y: 32, w: 196, h: 3, text: '', source: 'name', color: '#496078', font: 12, bold: false, align: 'left', unit: '', decimals: 0, choices: '', max: 100 },
@@ -349,36 +473,21 @@ export function createGearLineExport({ name = '齿轮线 11 车 · 双直轨往�
   vehicles.forEach((id, i) => boards.push({ id: 'car-' + id, target: 'vehicle:' + id, templateId: 'car', enabled: true, mode: 'timed', seconds: 30, x: 0, y: 0 }))
   stations.forEach(s => boards.push({ id: 'station-' + s.id, target: s.key, templateId: 'station', enabled: true, mode: 'timed', seconds: 30, x: 0, y: 0 }))
   for (const m of modules.filter(m => m.moduleId === 'end-transfer')) boards.push({ id: 'transfer-' + m.id, target: 'module:' + m.id, templateId: 'transfer', enabled: true, mode: 'always', x: 0, y: 0 })
-  const targets = [
-    ...vehicles.map((id, i) => ({ key: 'vehicle:' + id, id, name: id, partId: 'rgv-pin-rack', moving: true, mode: 'timed', caption: id + ' · 齿轮车' })),
-    ...stations.map(s => ({ key: s.key, id: s.id, name: s.name, station: s.name, index: s.index, moving: false, mode: 'timed', caption: s.name })),
-    ...modules.filter(m => m.moduleId === 'end-transfer').map(m => ({ key: 'module:' + m.id, id: m.id, name: m.name, partId: 'track-end-transfer', moving: false, mode: 'always', caption: m.name }))
-  ]
-  const exportedBoards = boards.map(b => {
-    const tpl = templates.find(t => t.id === b.templateId)
-    const target = targets.find(t => t.key === b.target)
-    return { ...b, targetName: target.name, targetValues: { name: target.name, id: target.id },
-      template: { ...tpl, items: tpl.items.map(it => {
-        if (it.source === 'name') return { ...it, variableId: null }
-        const vid = b.target + '/' + it.source
-        if (slots.has(vid)) return { ...it, variableId: add(vid, slots.get(vid).label, slots.get(vid).iecType, slots.get(vid).unit, slots.get(vid).description, '信息板 ' + b.id) }
-        return { ...it, variableId: null }
-      }) } }
-  })
-  const finalRows = [...slots.values()].map(row => {
-    const baseName = legalName(row.id)
-    return { ...row, baseName, variableName: baseName, callback: 'set_' + baseName,
-      direction: 'PLC → WebVisu（只读）', required: !!row.required, usedBy: [...(uses.get(row.id) || [])].sort().join('；'),
-      defaultValue: row.defaultValue ?? (row.iecType === 'BOOL' ? 'FALSE' : row.iecType === 'STRING' ? '' : '0.0') }
-  }).sort((a, b) => a.id.localeCompare(b.id, 'en'))
-  const boardReferences = exportedBoards.flatMap(board => board.template.items.filter(it => it.variableId).map(it => ({ boardId: board.id, target: board.target, itemId: it.id, variableId: it.variableId })))
-  const scene = {
-    map: { modules, lines: [{ id: 'L01', name: '齿轮线 · 双直轨往返', plateId: 'pin-rack', vehicles: vehicles.map(id => ({ id, partId: 'rgv-pin-rack', driveType: 'pin-rack' })) }] },
-    gearLine: { routeLengthMm: 15420, gaugeMm: layout.gaugeMm, pitch: layout.gaugeMm, transferLengthMm: layout.transferLengthMm, vehicleLengthMm: layout.vehicleLengthMm,
-      stations: stations.map(s => ({ key: s.key, id: s.id, index: s.index, name: s.name, x: s.x, z: s.z })) },
-    vehicles: vehicleRows, payloads: { selected: {}, mounts: vehicles.map(id => ({ vehicleId: id, modelId: 'rgv-pin-rack', plateId: 'deck', faceId: 'top', payloadId: 'none' })) },
-    targets, bodyMarks: null, boards: exportedBoards, motion: [], boardReferences
+  const wanted=new Set(vehicles.map(id=>selected[id]))
+  const items=equipment?.items.filter(i=>i.kind==='load' && wanted.has(i.model.id)) || []
+  const attached=items.length ? readEquipment({ version:1,mode:'rule',items,
+    ...(equipment.signs && {signs:keepTargets(equipment.signs,equipmentTargets(items))}) }) : undefined
+  const source={lines,instances:modules,payloads:{selected},equipment:attached,motion,
+    signs:{templates,boards}}
+  if (signs?.boards?.length) {
+    const custom=validateSigns(signs,[...signTargets(modules,vehicles,lines),...stations,
+      ...retainedMounts(signs.boards,lines,vehicles)])
+    const keys=new Set(custom.boards.map(b=>b.target))
+    source.signs=planSigns({templates,boards:boards.filter(b=>!keys.has(b.target))},custom)
   }
-  return { format: 'rgv-webvisu-export', version: 1, controlVersion: version || nextControlVersion(), name: String(name).slice(0, 80),
-    coordinates: { unit: 'mm', x: 'east', y: 'up', z: 'south', heading: 'radians about +Y' }, scene, variables: finalRows }
+  if (bodyMarks) source.signs.bodyMarks=validateMarks(bodyMarks,vehicles.map(id=>({id,kind:'gear'})))
+  return assembleExport(source,name,version,plugins,{slots,uses,vehicleRows,stations,route,
+    layout:{routeLengthMm:route.length,gaugeMm:layout.gaugeMm,pitch:layout.gaugeMm,
+      transferLengthMm:layout.transferLengthMm,vehicleLengthMm:layout.vehicleLengthMm,stations,
+      transfers:route.jumps.map(j=>({id:modules[j.instanceIndex].id,routePositionMm:j.s}))}})
 }

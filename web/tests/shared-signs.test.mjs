@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptySigns, starterTemplates, copy } from '../src/components/signs/signModel.js'
 import { linkTemplate, unlinkBoard, layoutLabels, planSigns, splitPlanSigns } from '../src/components/signs/planSigns.js'
+import { displayUrl, markReferences, referenceCounts, signReferences } from '../src/components/signs/displayReferences.js'
+import { resolveRoute } from '../src/platform/navigation.js'
 import { assignPoint, resolveLayout } from '../src/components/signs/signBindings.js'
 import { readScene, sceneLibrary, saveScene, storageKey } from '../src/components/signs/sceneStorage.js'
 import { sceneCatalog } from '../src/components/signs/sceneCatalog.js'
@@ -54,7 +56,8 @@ test('批量引用去重并跳过未装载对象，变量按牌面独立绑定�
   assert.ok(!resolveLayout(layout,other).items[0].plc)
   assignPoint(doc,other,field,{deviceId:'D2',variable:'stop'})
   const third=linkTemplate(doc,[{key:'module:m1'}],'car').boards[2]
-  assert.equal(resolveLayout(layout,third).items[0].plc.deviceId,'')
+  assert.equal(resolveLayout(layout,third).items[0].plc,undefined)
+  assert.equal(resolveLayout(layout,third).items[0].source,'name')
   assert.equal(resolveLayout(layout,car).items[0].plc.deviceId,'D1')
   assert.equal(unlinkBoard(doc,vehicle.key,other.id),doc)
   assert.deepEqual(unlinkBoard(doc,device.key,other.id).boards,[car])
@@ -148,4 +151,47 @@ test('车身模板的修改同步引用面、保留旧独立面，解除与导�
   assert.throws(()=>referenceMark(doc,cars,'B','rearFront',id),/安装面/)
   assert.throws(()=>saveMarkTemplate(doc,cars,null,'共用',graphic('重名')),/重复/)
   assert.throws(()=>saveMarkTemplate(doc,cars,id,'空白',{...graphic('缺少图层'),items:[]}),/图层/)
+})
+
+test('信息牌交叉引用按实际牌面计数，保留重复模板名、停用、未装载和特殊字符',()=>{
+  const target = { key:'marker:["L/1","rfid","A? #&+一"]', id:'A? #&+一', dormant:true }
+  const doc = linkTemplate(library(),[{...target,dormant:false}],'car')
+  doc.templates[1].name = doc.templates[0].name
+  doc.boards.push({...doc.boards[0],id:'副牌 & 1',enabled:false})
+  const before=copy(doc)
+  const rows=signReferences(doc,[target])
+  assert.deepEqual(doc,before)
+  assert.deepEqual([...referenceCounts(rows)],[['car',2]])
+  assert.equal(rows[0].name,'小车运行 · car')
+  assert.match(rows[1].position,/停用.*未装载/)
+  const hash=displayUrl(rows[1].key,'part.rgv-dual',rows[1].board)
+  assert.equal(resolveRoute(hash).hash,hash)
+  const query=new URLSearchParams(hash.split('?')[1])
+  assert.equal(query.get('display'),target.key)
+  assert.equal(query.get('board'),'副牌 & 1')
+  assert.equal(query.get('scope'),'part.rgv-dual')
+  const next=unlinkBoard(doc,target.key,rows[1].id)
+  assert.equal(signReferences(next,[target]).length,1)
+  assert.equal(signReferences(next,[])[0].target,undefined)
+})
+
+test('车身交叉引用只含模板面，按整车、工厂、单件分别定位，解除后实时减少',()=>{
+  const base=saveMarkTemplate(emptyMarks(),cars,null,'共用',graphic('车队'))
+  const id=base.templates[0].id
+  let doc=referenceMark(base,cars,'A','rearBack',id)
+  doc=referenceMark(doc,cars,'A','mainFront',id)
+  doc.faces.push({vehicle:'B',face:'mainBack',items:[text('独立')]})
+  for(const [scene,key] of [[undefined,'vehicle:A'],['dual','vehicle:A'],['factory','factory:A'],['part.A','part:A']]) {
+    const rows=markReferences(doc,cars,scene)
+    assert.equal(rows.length,2)
+    assert.deepEqual([...referenceCounts(rows)],[[id,2]])
+    assert.equal(rows[0].key,key)
+    assert.equal(rows[0].position,'副头反面')
+    const url=displayUrl(key,scene,'',rows[0].face)
+    assert.equal(resolveRoute(url).hash,url)
+    assert.equal(new URLSearchParams(url.split('?')[1]).get('face'),'rearBack')
+  }
+  const next=referenceMark(doc,cars,'A','rearBack','')
+  assert.deepEqual(markReferences(next,cars).map(r=>r.face),['mainFront'])
+  assert.equal(next.faces.length,2)
 })

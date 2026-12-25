@@ -82,7 +82,12 @@ export function saveNamedMap(storage, rawName, instances, savedAt = new Date().t
   const read = readSavedMaps(storage)
   if (!read.ok) return { ok: false, error: read.error, entries: read.entries }
   let map
-  try { map = serializeMap(instances, { signs, lines, vehicleLinks }) }
+  try {
+    map = serializeMap(instances, { signs, lines, vehicleLinks })
+    // 先按实际存储格式回读，再替换同名记录，不能用无效新图覆盖原图。
+    const check = parseMap(JSON.stringify(map))
+    if (check.error) throw new Error('地图无法重新打开，未写入本地存档。' + check.error)
+  }
   catch (err) { return { ok: false, error: err.message, entries: read.entries } }
   const entry = { name, savedAt, moduleCount: map.modules.length, map }
   const entries = [entry, ...read.entries.filter((item) => item.name !== name)]

@@ -20,15 +20,7 @@ export function pointFormat(point, bit) {
   return { unit: (point.unit || '').slice(0, 20), decimals }
 }
 export function assignPoint(doc, board, item, plc) {
-  // 首次将仿真控件改成变量槽时，其他已挂牌的设备继续使用原来的仿真字段。
-  if (!item.slot) {
-    for (const other of doc.boards) {
-      if (other.templateId === board.templateId && other.id !== board.id && !bindingOf(other, item)) {
-        setBinding(other, item.id, { source: item.source })
-      }
-    }
-    item.slot = true
-  }
+  // 控件可以单独绑定 PLC，模板的未绑定默认值与其他设备均保持原样。
   const format = item.type === 'number' ? { unit: item.unit === '%' ? '' : item.unit, decimals: item.decimals } : {}
   setBinding(board, item.id, { plc, ...format })
 }
@@ -43,7 +35,7 @@ export function resolveLayout(template, board) {
 }
 // 同名套用只在用户选定设备后发生，找不到同名点或位时整次拒绝，避免半张牌串用数据。
 export function rebindDevice(template, from, to, device) {
-  const slots = new Map(template.items.filter(i => i.slot).map(i => [i.id, i]))
+  const slots = new Map(template.items.filter(i => !['text', 'line'].includes(i.type)).map(i => [i.id, i]))
   const points = new Map((device.variables || []).map(p => [p.name, p]))
   const copied = []
   for (const b of from.bindings || []) {

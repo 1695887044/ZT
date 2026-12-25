@@ -181,11 +181,18 @@ async function verifySimulation() {
   await fleet()
 }
 async function verifyStorage() {
-  const expected = structuredClone(original)
+  // 样例 V1 仅有全局延时。打开后按既有格式迁移至各线路，数据库里的 V1 仍按原文档核对。
+  const migrated = structuredClone(original)
+  assert.equal(migrated.motion.delay,1)
+  for (const line of migrated.map.lines) {
+    assert.equal(line.liveDelay,undefined)
+    line.liveDelay = 1
+  }
+  const expected = structuredClone(migrated)
   expected.map.vehicleLinks = { manyToMany:true, byPlate:{ friction:['rgv-single-head','rgv-pin-rack','rgv-suspended'], 'pin-rack':['rgv-pin-rack'] } }
   check(await el('.design-bar .dirty').isVisible(),'关联纳入未保存状态')
   assert.deepEqual((await getDownload('导出草稿')).document, expected)
-  check(true,'整份草稿与原方案逐字段一致，仅多出关联配置')
+  check(true,'旧延时迁移到每条线路，草稿其余字段仅新增关联配置')
   await button('保存方案')
   await el('.design-bar .saved').waitFor()
   const latest = await api('designs/'+designId)
@@ -200,8 +207,8 @@ async function verifyStorage() {
   await click('[data-reset-links]')
   check((await el('[data-link-impact]').innerText()).includes('恢复适配') && !await many().isChecked(),'恢复默认预告受影响车辆并关闭开关')
   await apply()
-  assert.deepEqual((await getDownload('导出草稿')).document,original)
-  check(true,'恢复默认后导出与旧版原方案完全一致')
+  assert.deepEqual((await getDownload('导出草稿')).document,migrated)
+  check(true,'恢复默认后关联配置移除，保留各线的 1 秒延时')
   await button('撤销')
   check(await el('.design-bar .saved').isVisible(),'撤销恢复到保存版，未保存标记清除')
   await model('RGV-03').selectOption('rgv-pin-rack')
@@ -285,6 +292,8 @@ try {
     args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist']})
   const context = await browser.newContext({ viewport:{width:1440,height:900},serviceWorkers:'block' })
   page = await context.newPage()
+  page.on('dialog', d => d.type() === 'confirm' && /会替换当前地图、线路和信息牌|读取当前地图会覆盖/.test(d.message())
+    ? d.accept() : d.dismiss())
   page.setDefaultTimeout(12500)
   page.on('pageerror',e => report.errors.push(String(e)))
   page.on('console',msg => { if (msg.type()==='error') report.errors.push(msg.text()) })

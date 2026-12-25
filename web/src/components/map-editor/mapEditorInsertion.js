@@ -1,5 +1,6 @@
 import {
   MAP_MARKER_KINDS,
+  TAP_EDGE_CLEARANCE_MM,
   buildPortIndex,
   getModule,
   localToWorld,
@@ -55,7 +56,7 @@ function linksEqual(actual, expected) {
  * The selected straight's center line is preserved as translation line A.
  * Existing endpoint links stay on A, while B remains available for later work.
  */
-export function planTranslationInsertion(instances, straightId, worldPoint, draft = {}) {
+export function planTranslationInsertion(instances, straightId, worldPoint, draft = {}, allInstances = instances) {
   const originalIndex = instances.findIndex((instance) => instance.id === straightId)
   if (originalIndex < 0) return reject(instances, 'not-found', '没有找到要插入的直轨，地图未改动。')
 
@@ -110,6 +111,10 @@ export function planTranslationInsertion(instances, straightId, worldPoint, draf
     if (tap.z >= startZ - EPSILON && tap.z <= endZ + EPSILON) {
       return reject(instances, 'tap-in-switch', `直轨中段 T 接点 ${tap.portId} 落在切轨范围内；请先移动或断开该接点。`)
     }
+    const clearance = Math.max(startZ - tap.z, tap.z - endZ)
+    if (clearance < TAP_EDGE_CLEARANCE_MM - EPSILON) {
+      return reject(instances, 'tap-clearance', `T 接点 ${tap.portId} 距新端口仅 ${fmt(clearance)} mm，至少需要 ${TAP_EDGE_CLEARANCE_MM} mm。请调整插入位置或切轨长度。`)
+    }
   }
 
   const station = original.station ? { ...original.station } : null
@@ -148,7 +153,8 @@ export function planTranslationInsertion(instances, straightId, worldPoint, draf
   const prefixTaps = sourceTaps.filter((tap) => tap.z < startZ - EPSILON)
   const suffixTaps = sourceTaps.filter((tap) => tap.z > endZ + EPSILON)
 
-  const reserved = [...instances]
+  // 几何与连接只看本线，轨段编号在整张图中唯一。
+  const reserved = [...allInstances]
   let prefixId = null
   let suffixId = null
   let transferId = null

@@ -25,7 +25,7 @@ export async function checkWorkspace({page,el,click,button,check,shot,report}) {
     return result
   }
   await resize(1366)
-  check((await el('#nav-twin-config .nav-btn').allTextContents()).join() === '小车管理,信息牌管理,车身标识', '独立方案配置分组')
+  check((await el('#nav-twin-config .nav-btn').allTextContents()).join() === '小车管理,信息牌模板,车身标识模板', '独立方案配置分组')
   check(!await el('.workbar [data-design-signs],.map-work [data-design-marks],.map-work [data-open-motion]').count(), '地图工具栏不混入配置操作')
   await button('文件与示例')
   await button('导入 / 导出')
@@ -83,13 +83,14 @@ export async function checkWorkspace({page,el,click,button,check,shot,report}) {
   check(!await el('[data-open-signs],[data-marker-sign]').count(), '轨道与附件属性没有设计入口')
   await el('[data-sign-reference="module:m1"]').selectOption({index:1})
   await click('[data-show-properties]')
-  await button('信息牌管理')
+  await button('信息牌模板')
+  await click('[data-locate="module:m1"]')
   await click('[data-design-signs="module:m1"]')
-  check(await el('[data-sign-target]').inputValue() === 'module:m1', '在专用管理页定位到对应的轨道引用')
+  check(await el('[data-sign-target]').inputValue() === 'module:m1', '从模板表定位到设备显示中的轨道引用')
   await click('[data-add-board]')
   await click('[data-sign-apply]')
   await el('[data-sign-apply]').waitFor({state:'hidden'})
-  check(await el('[data-design-signs^="station:"]').count() === 1, '旧工位信息牌目标仍可用')
+  check(await el('[data-display-target^="station:"]').count() === 1, '旧工位信息牌目标仍可用')
   await shot('signs')
   await button('← 返回地图')
   await el('.me-svg').waitFor()
@@ -121,13 +122,13 @@ export async function checkWorkspace({page,el,click,button,check,shot,report}) {
   check((await el('[data-motion-target]').innerText()).includes('RGV-02'), '运行属性可选新增车辆')
   await el('dialog[open]').getByRole('button',{name:'取消',exact:true}).click()
   check(!await el('[data-design-marks]').count(), '小车管理只保留引用')
-  await button('车身标识')
+  await click('[data-device-display="vehicle:RGV-02"]')
   await el('[data-design-marks="RGV-02"]').click()
   await click('[data-mark-text]')
   await el('[data-mark-name]').fill('RGV-02')
   await click('[data-mark-apply]')
   await el('dialog.marks').waitFor({state:'hidden'})
-  await button('小车管理')
+  await click('.plan-config nav a[href="#/vehicles"]')
   const payload = el('[aria-label="RGV-02 负载装配"]')
   const before = await payload.inputValue()
   const option = (await payload.locator('option').evaluateAll(opts => opts.map(o=>o.value))).find(id=>id!==before)
@@ -175,7 +176,7 @@ export async function checkWorkspace({page,el,click,button,check,shot,report}) {
   await click('.theme-btn')
   const layouts = report.layouts = []
   for (const [name, selector] of [['地图编辑','.me-editor-root'], ['小车管理','[data-config="vehicles"]'],
-    ['信息牌管理','[data-config="signs"]'], ['方案仿真','[data-mode="preview"] [data-run-source="custom"]']]) {
+    ['信息牌模板','[data-config="signs"]'], ['方案仿真','[data-mode="preview"] [data-run-source="custom"]']]) {
     await resize(1366)
     await button(name)
     await el(selector).waitFor()
@@ -199,7 +200,7 @@ export async function checkWorkspace({page,el,click,button,check,shot,report}) {
     check(!overflow.length && contrast && (name!=='地图编辑' || canvas && canvas[3]>=360 && canvas[1]<340), name+' '+width+' px 首屏和暗色布局，横向溢出 '+JSON.stringify(overflow))
   }
   // 已有未保存的草稿，每个入口使用全新的浏览器页面验证首次直达。
-  for (const [key,ready] of [['marks','[data-config="marks"] [data-design-marks]'], ['vehicles','[data-add-vehicle]'], ['signs','[data-design-signs="vehicle:RGV-01"]'],
+  for (const [key,ready] of [['marks','[data-config="marks"] [data-new-mark-template]'], ['vehicles','[data-add-vehicle]'], ['signs','[data-new-sign-template]'],
     ['simulation','[data-mode="preview"] [data-run-source="custom"]']]) {
     const cold = await page.context().newPage()
     cold.setDefaultTimeout(15000)

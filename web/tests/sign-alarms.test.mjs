@@ -17,22 +17,28 @@ function pair() {
   return { doc, template, a, b, number: template.items.find(i => i.id === 'i4'), state: template.items.find(i => i.id === 'v1') }
 }
 
-test('共享模板 · 已有牌保留仿真，新挂牌留空，改绑与置顶不影响其他设备', () => {
+test('共享模板 · 已有牌和新挂牌均保留模板默认值，改绑与置顶不影响其他设备', () => {
   const { doc, template, a, b, number } = pair()
+  const before = structuredClone(doc)
   assignPoint(doc, a, number, { ...speed })
+  assert.deepEqual(doc.templates, before.templates)
+  assert.deepEqual(b, before.boards[1])
   number.rules = defaultRules(false)
   const c = createBoard(doc, targets[2], template.id)
   doc.boards.push(c)
   const cell = board => resolveLayout(template, board).items.find(i => i.id === number.id)
   assert.equal(itemText(cell(b), { progress: 68 }), '68%')
-  assert.equal(itemText(cell(c), { progress: 68 }), '—')
+  assert.equal(itemText(cell(c), { progress: 68 }), '68%')
   assignPoint(doc, c, number, { ...speed, deviceId: 'line3' })
   template.items.reverse()
   assert.equal(cell(c).plc.deviceId, 'line3')
   assert.equal(cell(a).plc.deviceId, 'line1')
   assert.deepEqual(cell(c).rules, cell(a).rules)
   setBinding(c, number.id, null)
+  assert.equal(itemText(cell(c), { progress: 68 }), '68%')
+  number.slot = true
   assert.equal(itemText(cell(c), { progress: 68 }), '—')
+  assert.equal(cell(a).plc.deviceId, 'line1')
   const exported = validateSigns({ templates: doc.templates, boards: [] }, [])
   assert.doesNotMatch(JSON.stringify(exported), /line1|速度|deviceId|bindings/)
   assert.deepEqual(validateSigns(doc, targets), doc)

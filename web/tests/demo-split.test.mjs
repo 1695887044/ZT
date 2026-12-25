@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(web, file), 'utf8')
 
 test('工程区项目与方案合并，兼容旧场景与书签', async () => {
   const { pages, resolveRoute, initialDestinations } = await import('../src/platform/navigation.js')
-  assert.deepEqual(pages.filter(p => p.workspace.id === 'twin').map(p => p.label), ['项目与方案', '地图编辑', '巡线建图', '地图绑卡', '小车管理', '信息牌管理', '车身标识', '通用设备设计器', '部件库', '方案仿真', '3D 演示'])
+  assert.deepEqual(pages.filter(p => p.workspace.id === 'twin').map(p => p.label), ['项目与方案', '地图编辑', '巡线建图', '地图绑卡', '小车管理', '信息牌模板', '车身标识模板', '通用设备设计器', '部件库', '方案仿真', '3D 演示'])
   assert.deepEqual(pages.filter(p => p.plan).map(p => p.key), ['mapeditor', 'survey', 'mapbind', 'vehicles', 'signs', 'marks', 'simulation'])
   assert.deepEqual(pages.filter(p => p.group.label === '方案配置').map(p => p.key), ['vehicles', 'signs', 'marks'])
   assert.equal(resolveRoute('#/simulation').page.group.label, '仿真演示')

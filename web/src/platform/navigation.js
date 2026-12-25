@@ -17,6 +17,11 @@ export function resolveRoute(hash) {
   const page = pages.find(p => p.key === (legacySingle ? 'demo' : key)) || defaultPage
   const single = page.key === 'demo' && (legacySingle || new URLSearchParams(query).get('scene') === 'single')
   const params = new URLSearchParams(query)
+  if (page.key === 'vehicles' && params.has('display')) {
+    const display = new URLSearchParams()
+    for (const k of ['display', 'scope', 'board', 'face']) if (params.has(k)) display.set(k, params.get(k))
+    return { page, hash: '#/vehicles?' + display }
+  }
   const queryProject = params.get('project')
   if (page.key === 'projects' && params.get('tab') === 'designs') return { page, hash: '#/projects?tab=designs' }
   if (['projects', 'plc'].includes(page.key) && (queryProject === 'legacy' || /^[a-f0-9]{32}$/.test(queryProject)))

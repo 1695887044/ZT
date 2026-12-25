@@ -3607,12 +3607,19 @@ export function parseMap(data) {
         return { instances: null, error: `第 ${i + 1} 件双轨平移切轨参数无效：${err.message}` }
       }
     }
-    const nums = ['x', 'z']
-    for (const key of nums) {
-      if (!Number.isFinite(Number(raw[key]))) return { instances: null, error: `第 ${i + 1} 件缺少有效 ${key}` }
+    // 旧图允许省略高度、转角和工位偏移。显式的空值、布尔值等不能由 Number 静默转成 0。
+    const coordinates = { x: raw.x, z: raw.z }
+    for (const key of ['y', 'rot']) if (Object.hasOwn(raw, key)) coordinates[key] = raw[key]
+    if (raw.station && Object.hasOwn(raw.station, 'offset')) coordinates['station.offset'] = raw.station.offset
+    for (const [key, value] of Object.entries(coordinates)) {
+      const numeric = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+      if (!numeric || !Number.isFinite(Number(value))) {
+        const shown = String(JSON.stringify(value) ?? '缺省').slice(0, 64)
+        return { instances: null, error: `第 ${i + 1} 件（${raw.id || 'm' + (i + 1)}）的 ${key} 必须为有限数，收到 ${shown}` }
+      }
     }
     const station = raw.station && ['P', 'A', 'B'].includes(raw.station.key)
-      ? { key: raw.station.key, offset: Number(raw.station.offset) || 0 }
+      ? { key: raw.station.key, offset: Number(raw.station.offset ?? 0) }
       : null
     if (def.params.slopeDeg && raw.params?.slopeDeg !== undefined) {
       const slope = raw.params.slopeDeg
@@ -3633,9 +3640,9 @@ export function parseMap(data) {
       name: raw.name || def.name,
       params: resolvedParams,
       x: Number(raw.x),
-      y: Number(raw.y) || 0,
+      y: Number(raw.y ?? 0),
       z: Number(raw.z),
-      rot: Number(raw.rot) || 0,
+      rot: Number(raw.rot ?? 0),
       station
     }
     if (tapsCheck.taps.length) parsed.taps = tapsCheck.taps

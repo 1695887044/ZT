@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeDocument } from '../src/twin/designDocument.js'
 import { buildRouteFromMap } from '../src/components/track-models/trackRegistry.js'
 import { createWebVisuExport, createGearLineExport } from '../src/codesys/exportModel.js'
-import { controlXml, elementWrapper, makeWebVisuZip, packageEntries, variableCsv, zipEntries } from '../src/codesys/package.js'
+import { controlName, controlXml, elementWrapper, makeWebVisuZip, packageEntries, variableCsv, zipEntries } from '../src/codesys/package.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const example = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai-engineering/examples/two-lines.project.json'), 'utf8'))
@@ -75,7 +75,7 @@ test('control XML exposes one scalar CODESYS property and callback per semantic 
   assert.ok(ids.includes(0) && [1,2,3,4,5].every(n => ids.includes(n)))
   const callbacks = [...xml.matchAll(/HierarchicalPropertiesDataEntryVariable" Type="string">([^<]+)</g)].map(m => m[1])
   for (const cb of callbacks) assert.ok(wrapper.includes('prototype["' + cb + '"]'), 'callback ' + cb + ' present on wrapper prototype')
-  assert.match(wrapper, /var RGVSceneElementWrapper/)
+  assert.ok(wrapper.includes('var '+controlName(model)+'ElementWrapper;'))
   assert.match(wrapper, /set_vehicle_RGV_01_routePositionMm/)
   assert.doesNotMatch(wrapper, /import\s|require\s*\(/)
 })
@@ -98,7 +98,7 @@ test('CSV, ST and ZIP form one self-contained frontend project', () => {
   assert.equal(opened.size, entries.length)
   assert.ok(opened.has('RGV_WebVisu/变量表.csv'))
   assert.ok(opened.get('RGV_WebVisu/PLC变量声明.st').includes('VAR_GLOBAL'))
-  assert.ok(opened.get(names[0]).includes('<Name>RGVScene</Name>'))
+  assert.ok(opened.get(names[0]).includes('<Name>'+controlName(model)+'</Name>'))
   assert.throws(() => zipEntries([{ name: '../escape.txt', data: 'bad' }]), /ZIP 路径无效/)
 })
 
@@ -133,4 +133,24 @@ test('gear-line export exposes 11 single-head cars, UDINT RFID, 10 stations and 
   for (const ref of model.scene.boardReferences) assert.ok(model.variables.some(v => v.id === ref.variableId), ref.variableId)
   const xml = controlXml(model)
   assert.match(xml, /<Version>1\.0\.0\.5<\/Version>/)
+})
+
+
+test('authored equipment load (背负机构) exports joint variables and payload definition', () => {
+  const document = baseDocument()
+  const lift = JSON.parse(fs.readFileSync(path.join(root, 'web/src/equipment/lift.json'), 'utf8'))
+  document.equipment = { version: 1, mode: 'rule', items: [{ kind: 'load', model: lift, position: [0, 0, 0], rotation: [0, 0, 0], grip: { point: [0, 0, 0], joint: 'fixed' } }] }
+  document.payloads = { mounts: [{ vehicleId: 'RGV-01', modelId: 'rgv-dual', plateId: 'deck', faceId: 'top', payloadId: lift.id, bindings: {} }] }
+  const model = createWebVisuExport({ name: '背负机构', document })
+  assert.ok(model.scene.payloads.defs.some(d => d.id === lift.id && d.fields.some(f => f.key === 'axis1')))
+  assert.ok(model.variables.some(v => v.id.endsWith('/axis1') && v.iecType === 'LREAL'))
+  assert.ok(model.variables.some(v => v.id.endsWith('/axis2')))
+})
+
+test('bundled plugin payload (xyz-stage) exports its data-schema fields as semantic variables', () => {
+  const document = baseDocument()
+  document.payloads = { mounts: [{ vehicleId: 'RGV-01', modelId: 'rgv-dual', plateId: 'deck', faceId: 'top', payloadId: 'xyz-stage', bindings: {} }] }
+  const model = createWebVisuExport({ name: '三轴插件', document })
+  for (const key of ['axisX', 'axisY', 'axisZ']) assert.ok(model.variables.some(v => v.id.includes('xyz-stage') && v.id.endsWith('/' + key)), key)
+  assert.ok(model.variables.some(v => v.id.includes('xyz-stage') && v.id.endsWith('/grip') && v.iecType === 'BOOL'))
 })

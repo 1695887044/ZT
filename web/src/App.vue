@@ -213,7 +213,7 @@ function syncRoute() {
 function navigate(key, source) {
   closeDrawer()
   if (key === 'debug' && active.value === 'history') debugSource.value = source || null
-  if (key === 'plc' || key === 'projects') location.hash = '#/' + key
+  if (key === 'plc' || key === 'projects' || key === 'vehicles') location.hash = '#/' + key
   else if (key !== active.value && views.has(key)) location.hash = key === 'demo' ? demoHash.value : '#/' + key
 }
 

@@ -110,6 +110,7 @@ async function raw() {
 try {
   const status = await until(async () => { const s = await api('status'); return s.tcp?.listening && s }, 'isolated backend')
   check('隔离实例只监听回环，使用独立数据目录', status.tcp.runtimeAddress === host && status.tcp.runtimePort === tcp && status.web.runtimeAddress === host && resolve(status.home) === home)
+  const webVisuOnly = process.argv.includes('--webvisu')
   const propertiesOnly = process.argv.includes('--properties')
   const projectsOnly = propertiesOnly || process.argv.includes('--projects')
   const sidebarOnly = process.argv.includes('--sidebar')
@@ -117,7 +118,7 @@ try {
   const caseOnly = process.argv.includes('--case')
   const uiContextOnly = process.argv.includes('--ui-context')
   const profilesOnly = process.argv.includes('--device-profiles')
-  if (!projectsOnly && !sidebarOnly && !motionOnly && !caseOnly && !uiContextOnly) {
+  if (!webVisuOnly && !projectsOnly && !sidebarOnly && !motionOnly && !caseOnly && !uiContextOnly) {
     stopDeviceFeeds = await startTestDeviceFeeds(host, tcp)
     await until(async () => (await api('status')).onlineCount === 3, '3 loopback test devices')
   }
@@ -130,13 +131,20 @@ try {
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data)
     const { id, method, params } = message
+    if (method === 'Page.javascriptDialogOpening' && params.type === 'confirm' &&
+        params.message.includes('会替换当前地图、线路和信息牌')) {
+      void send('Page.handleJavaScriptDialog', { accept: true })
+    }
     if (id) { pending.get(id)?.(message); pending.delete(id) }
     if (method === 'Runtime.exceptionThrown' || (method === 'Runtime.consoleAPICalled' && params.type === 'error')) report.errors.push(params)
     if (method === 'Network.requestWillBeSent' || method === 'Network.webSocketCreated') requests.push(new URL(params.url || params.request.url).pathname)
   }
   for (const domain of ['Runtime', 'Network', 'Page']) await send(domain + '.enable')
   await viewport(1536)
-  if (propertiesOnly) {
+  if (webVisuOnly) {
+    const { checkWebVisu } = await import('./codesys-browser.mjs')
+    await checkWebVisu({ send, show, evaluate, click, shot, check, origin, home, until })
+  } else if (propertiesOnly) {
     const { checkProperties } = await import('./properties-browser.mjs')
     await checkProperties({ send, show, evaluate, click, shot, check, origin, home, viewport, until })
   } else if (profilesOnly) {

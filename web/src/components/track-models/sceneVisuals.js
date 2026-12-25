@@ -6,9 +6,12 @@ import { MM, RAIL_PROFILE } from './railProfile.js'
 import { createRgvVehicle } from './rgvVehicle.js'
 import { createRgvSingleHeadVehicle } from './rgvSingleHeadVehicle.js'
 import { createRgvPinRackVehicle } from './rgvPinRackVehicle.js'
+import { createSuspendedRgv } from './suspendedRgv.js'
+import { createSideMountedRgv } from './sideMountedRgv.js'
 import { createTrackInstance, MAP_MARKER_KINDS } from './trackRegistry.js'
 import { attachmentPaths, createMapAttachment, mountTrackAttachment, sampleAttachment } from './trackAttachmentPlacement.js'
 import { markerKey } from '../signs/signModel.js'
+import { makePayload } from '../../equipment/runtime.mjs'
 
 export const SCENE_CENTER = { x: ((4700 - 1320) / 2) * MM, z: (2700 / 2) * MM }
 
@@ -69,8 +72,37 @@ export function createSceneVisuals(host) {
   return { scene, camera, renderer, controls, pmrem, envTexture, ground, shared }
 }
 
-export function createSceneTrack(instance, { materials, joints = [] } = {}) {
+// 外形使用设备设计器相同的毫米装配。保留底层车架、端口及挂点变换，
+// 只将原有网格移出相机和拾取层。随后添加的附件与负载不受影响。
+export function applyModelVisual(runtime, visual) {
+  if (!visual) return runtime
+  const { model, axes } = visual
+  const rig = makePayload(model, true).create({ THREE, mm:MM })
+  runtime.group.traverse(node => {
+    if (node.isMesh || node.isLine || node.isSprite || node.isPoints) node.layers.disableAll()
+  })
+  runtime.group.add(rig.group)
+  const channels = model.joints.map(j => 'custom_' + axes[j.id])
+  const pose = channels.map(() => 0)
+  runtime.visual = {
+    id:model.id, parts:rig.meshes.length, values:rig.jointValues,
+    update(data) {
+      let changed=false
+      for (let i=0; i<channels.length; i++) {
+        const x=data?.[channels[i]]
+        if (Number.isFinite(x) && pose[i]!==x) { pose[i]=x; changed=true }
+      }
+      if (changed) rig.pose(pose)
+    }
+  }
+  const dispose = runtime.dispose?.bind(runtime)
+  if (dispose) runtime.dispose = () => { rig.group.removeFromParent(); rig.dispose(); dispose() }
+  return runtime
+}
+
+export function createSceneTrack(instance, { materials, joints = [], visual } = {}) {
   const runtime = createTrackInstance(instance, { materials })
+  applyModelVisual(runtime,visual)
   for (const joint of joints) runtime.group.add(joint)
   runtime.instance = instance
   if (runtime.setProgress) {
@@ -95,7 +127,13 @@ export function createSceneTrack(instance, { materials, joints = [] } = {}) {
 }
 
 export function createSceneVehicle(partId, options = {}) {
+  return applyModelVisual(baseVehicle(partId,options),options.visual)
+}
+
+function baseVehicle(partId, options) {
   if (partId === 'rgv-pin-rack') return createRgvPinRackVehicle(options)
+  if (partId === 'rgv-suspended') return createSuspendedRgv(RAIL_PROFILE, options)
+  if (partId === 'rgv-side-mounted') return createSideMountedRgv(options)
   if (partId === 'rgv-single-head') return createRgvSingleHeadVehicle(RAIL_PROFILE, options)
   if (partId === 'rgv-dual') return createRgvVehicle(RAIL_PROFILE, options)
   throw Error('没有该车型的线路仿真模型：' + partId)

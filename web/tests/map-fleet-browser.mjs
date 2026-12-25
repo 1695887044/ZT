@@ -9,14 +9,15 @@ const segments = process.argv.includes('--segments')
 const transfer = process.argv.includes('--transfer')
 const symbols = process.argv.includes('--symbols')
 const workspace = process.argv.includes('--workspace')
-const dir = resolve('../docs/code-changes/assets/2026-12-23-map-workspace', process.env.RGV_EVIDENCE_DIR || (symbols ? 'symbols' : transfer ? 'transfer' : segments ? 'segments' : workspace ? 'editor' : 'fleet'))
+const review = process.argv.includes('--review')
+const dir = resolve('../docs/code-changes/assets/2026-12-23-map-workspace', process.env.RGV_EVIDENCE_DIR || (review ? 'review' : symbols ? 'symbols' : transfer ? 'transfer' : segments ? 'segments' : workspace ? 'editor' : 'fleet'))
 await mkdir(dir,{ recursive:true })
 const outDir=process.env.RGV_TEST_DIST || process.env.RGV_FLEET_DIST || '.build-tmp/workspace-rework/dist'
 const livePort=Number(process.env.RGV_TEST_LIVE_PORT)
 const server=livePort ? null : await preview({configFile:false,build:{outDir},preview:{host:'127.0.0.1',port:symbols ? 4252 : transfer ? 4251 : 4247,strictPort:false}})
 const browser = await chromium.launch({ executablePath:process.env.RGV_EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist'] })
-const context = await browser.newContext({viewport:{width:1500,height:1000}})
+const context = await browser.newContext({viewport:{width:1500,height:1000},hasTouch:review})
 const page = await context.newPage()
 page.setDefaultTimeout(15000)
 const checks=[], errors=[], writes=[]
@@ -36,6 +37,11 @@ const undo=()=>button('撤销')
 const redo=()=>button('重做')
 const appErrors=err=>{errors.push(String(err));console.error(err)}
 page.on('pageerror',appErrors)
+if (segments || transfer || symbols) {
+  // 这些用例在同一临时页面连续导入多组独立底图。
+  page.on('dialog', d => d.type() === 'confirm' && d.message().includes('「导入地图 JSON」会替换当前地图')
+    ? d.accept() : d.dismiss())
+}
 page.on('console',msg=>{if(msg.type()==='error')appErrors(msg.text())})
 await page.context().route('**/api/**',route=>{
   const req=route.request(), path=new URL(req.url()).pathname
@@ -50,7 +56,10 @@ await page.context().routeWebSocket('**/ws**',()=>{})
 try {
   await page.goto((livePort ? 'http://127.0.0.1:'+livePort+'/' : server.resolvedUrls.local[0])+'#/mapeditor')
   await el('.me-svg').waitFor()
-  if (symbols) {
+  if (review) {
+    const { checkReview } = await import('./map-editor-review-checks.mjs')
+    await checkReview({page, el, click, button, check, shot})
+  } else if (symbols) {
     const { checkSymbols } = await import('./map-symbol-checks.mjs')
     await checkSymbols({page, el, click, button, check, shot})
   } else if (transfer) {

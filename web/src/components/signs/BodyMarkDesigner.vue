@@ -8,7 +8,7 @@
       <div class="workspace">
         <aside v-if="templateMode" class="targets">
           <label>模板名称<input v-model="name" aria-label="车身标识模板名称" maxlength="48" data-mark-template-name /></label>
-          <p>{{ uses ? '此模板已关联 ' + uses + ' 个面，修改后将同步更新。' : '保存后可在小车管理或本页选择车辆和安装面引用。' }}</p>
+          <p>{{ uses ? '此模板已关联 ' + uses + ' 个面，修改后将同步更新。' : '保存后请到小车管理的设备显示中选择安装面引用。' }}</p>
           <h3>版面预览</h3>
           <MarkGraphic v-if="items.length" :items="items" :images="draft.images" />
           <p>按车外视角设计。可用于不同车型的主头和副头。</p>
@@ -79,7 +79,7 @@
           </template>
           <p v-else>添加 Logo、公司名称或车号。可用色块绘制底色和分隔线。支持 PNG、JPG、WebP，单张不超过 5 MB。</p>
           <h3>跨项目复用</h3>
-          <div class="row"><button class="btn small ghost" data-mark-import :disabled="busy" @click="templateFile.click()">导入模板</button><button class="btn small ghost" data-mark-export :disabled="busy || !items.length" @click="download">导出本面</button></div>
+          <div class="row"><button class="btn small ghost" data-mark-import :disabled="busy" @click="templateFile.click()">导入模板</button><button class="btn small ghost" data-mark-export :disabled="busy || !items.length" @click="download">{{ templateMode ? '导出模板' : '导出本面' }}</button></div>
           <p>模板包含当前面的图片和文字，导入后可继续编辑。</p>
         </aside>
       </div>
@@ -96,7 +96,7 @@ import { loadLogo, readLogo } from './markCanvas.js'
 import MarkEditor from './MarkEditor.vue'
 import MarkGraphic from './MarkGraphic.vue'
 import VehicleMarkPreview from './VehicleMarkPreview.vue'
-const props = defineProps({ cars: Array, scope: String, initial: String, doc: Object, mapMode: Boolean,
+const props = defineProps({ cars: Array, scope: String, initial: String, initialFace: String, doc: Object, mapMode: Boolean,
   templateMode: Boolean, templateName: String, uses: Number, otherNames: Array, saveError: String })
 const emit = defineEmits(['close','apply'])
 const kinds = { dual: '双头', single: '单头', gear: '齿轮单头', hoist: '倒吊', side: '侧挂式' }
@@ -112,7 +112,7 @@ function requestClose() {
   emit('close')
 }
 const car = computed(() => props.cars.find(c => c.id === vehicle.value) || props.cars[0])
-const faces = computed(() => faceKeys(car.value.kind)), face = ref('mainFront')
+const faces = computed(() => faceKeys(car.value.kind)), face = ref(faces.value.includes(props.initialFace) ? props.initialFace : 'mainFront')
 const faceName = key => faces.value.length === 2 ? FACES[key].slice(2) : FACES[key]
 const itemsAt = key => markItems(draft.value, vehicle.value, key)
 const items = computed(() => itemsAt(face.value))
@@ -232,7 +232,7 @@ function download() {
   const data = exportMark(draft.value,vehicle.value,face.value)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], { type:'application/json' }))
-  a.download = '车身标识-' + vehicle.value + '-' + faceName(face.value) + '.json'
+  a.download = '车身标识-' + (props.templateMode ? name.value.trim() || '模板' : vehicle.value + '-' + faceName(face.value)) + '.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href),1000)
 }
